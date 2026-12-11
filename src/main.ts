@@ -1,7 +1,18 @@
 import './style.css'
+import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 
-type Language = 'C' | 'C++' | 'Python' | 'Java'
+type Language = ProgramLanguage
 type GameId = 'algorithm' | 'flowchart' | 'code' | 'quiz'
+type FlowchartNodeType = 'terminator' | 'inputOutput' | 'process' | 'decision' | 'predefinedProcess' | 'connector'
+type FlowchartNode = {
+  id: string
+  label: string
+  type: FlowchartNodeType
+  row?: number
+  column?: number
+}
+type FlowchartEdge = { from: string; to: string; label?: string }
+type FlowchartDefinition = { nodes: FlowchartNode[]; edges: FlowchartEdge[] }
 
 type Quiz = { question: string; options: string[]; answer: number; explanation: string }
 type Experiment = {
@@ -12,6 +23,8 @@ type Experiment = {
   inputs: string[]
   result: string
   algorithm: string[]
+  flowchart: FlowchartDefinition
+  programs: Record<Language, string>
   quiz: Quiz[]
 }
 
@@ -31,103 +44,103 @@ const tabs: { id: GameId; label: string }[] = [
   { id: 'quiz', label: 'Simulation Quiz' },
 ]
 
-const seeds = [
-  ['Hello World', 'Robot Activation', 'Activate the robot by arranging and running a program that prints a greeting.', [], 'Hello World'],
-  ['Print Personal Details', 'Create Identity Card', 'Build an identity card by displaying name, age and city.', ['Rahul', '18', 'Vadodara'], 'Rahul | 18 | Vadodara'],
-  ['Read and Print Name', 'Identity Scanner', 'Scan a name through input and print it back.', ['Rahul'], 'Rahul'],
-  ['Read an Integer', 'Number Machine', 'Pass an integer through the number machine.', ['42'], '42'],
-  ['Addition of Two Numbers', 'Collect Coins', 'Combine two coin groups and calculate their total.', ['12', '8'], '20'],
-  ['Subtraction', 'Shopping Balance', 'Subtract a purchase amount from the available balance.', ['500', '125'], '375'],
-  ['Multiplication', 'Packing Factory', 'Multiply boxes by items per box to find the total.', ['6', '8'], '48'],
-  ['Division', 'Pizza Distribution', 'Divide pizza slices equally among recipients.', ['20', '4'], '5'],
-  ['Remainder', 'Candy Distribution', 'Share candies equally and find the remaining candies.', ['17', '5'], '2'],
-  ['Basic Arithmetic Operations', 'Calculator Challenge', 'Use one pair of integers to perform five arithmetic operations.', ['20', '6'], '26 | 14 | 120 | 3 | 2'],
-] as const
-
 const algorithms = [
   ['Start.', 'Display Hello World.', 'End.'],
-  ['Start.', 'Store name, age and city.', 'Display the identity card.', 'End.'],
+  ['Start.', 'Display name Rahul.', 'Display age 18.', 'Display city Vadodara.', 'End.'],
   ['Start.', 'Read name.', 'Display the name.', 'End.'],
   ['Start.', 'Read an integer.', 'Display the integer.', 'End.'],
   ['Start.', 'Read two numbers.', 'Calculate sum.', 'Display result.', 'End.'],
-  ['Start.', 'Read balance and purchase amount.', 'Subtract purchase amount.', 'Display remaining balance.', 'End.'],
+  ['Start.', 'Read balance and purchase amount.', 'Calculate remaining = balance - purchase.', 'Display remaining balance.', 'End.'],
   ['Start.', 'Read boxes and items per box.', 'Multiply the values.', 'Display total items.', 'End.'],
   ['Start.', 'Read slices and recipients.', 'Divide the values.', 'Display quotient.', 'End.'],
   ['Start.', 'Read candies and recipients.', 'Divide to find remainder.', 'Display remainder.', 'End.'],
-  ['Start.', 'Read two integers.', 'Calculate sum, difference, product, quotient and remainder.', 'Display all results.', 'End.'],
+  ['Start.', 'Read two integers.', 'Calculate sum.', 'Calculate difference.', 'Calculate product.', 'Calculate integer quotient.', 'Calculate remainder.', 'Display all results.', 'End.'],
 ]
 
-function codeFor(lang: Language, i: number): string[] {
-  if (lang === 'Python') {
-    const c = [
-      ['print("Hello World")'],
-      ['name = "Rahul"', 'age = 18', 'city = "Vadodara"', 'print(name)', 'print(age)', 'print(city)'],
-      ['name = input()', 'print(name)'],
-      ['number = int(input())', 'print(number)'],
-      ['a = int(input())', 'b = int(input())', 'print(a + b)'],
-      ['balance = int(input())', 'purchase = int(input())', 'print(balance - purchase)'],
-      ['boxes = int(input())', 'items = int(input())', 'print(boxes * items)'],
-      ['slices = int(input())', 'recipients = int(input())', 'print(slices // recipients)'],
-      ['candies = int(input())', 'recipients = int(input())', 'print(candies % recipients)'],
-      ['a = int(input())', 'b = int(input())', 'print(a + b)', 'print(a - b)', 'print(a * b)', 'print(a // b)', 'print(a % b)'],
-    ]
-    return c[i]
-  }
-  if (lang === 'C') {
-    const c = [
-      ['#include <stdio.h>', 'int main(void) {', '    printf("Hello World");', '    return 0;', '}'],
-      ['#include <stdio.h>', 'int main(void) {', '    printf("Rahul\\n18\\nVadodara");', '    return 0;', '}'],
-      ['char name[50];', 'scanf("%49s", name);', 'printf("%s", name);'],
-      ['int number;', 'scanf("%d", &number);', 'printf("%d", number);'],
-      ['int a, b;', 'scanf("%d %d", &a, &b);', 'printf("%d", a + b);'],
-      ['int balance, purchase;', 'scanf("%d %d", &balance, &purchase);', 'printf("%d", balance - purchase);'],
-      ['int boxes, items;', 'scanf("%d %d", &boxes, &items);', 'printf("%d", boxes * items);'],
-      ['int slices, recipients;', 'scanf("%d %d", &slices, &recipients);', 'printf("%d", slices / recipients);'],
-      ['int candies, recipients;', 'scanf("%d %d", &candies, &recipients);', 'printf("%d", candies % recipients);'],
-      ['int a, b;', 'scanf("%d %d", &a, &b);', 'printf("%d %d %d %d %d", a+b, a-b, a*b, a/b, a%b);'],
-    ]
-    return c[i]
-  }
-  if (lang === 'C++') {
-    const c = [
-      ['#include <iostream>', 'int main() {', '    std::cout << "Hello World";', '    return 0;', '}'],
-      ['#include <iostream>', 'int main() {', '    std::cout << "Rahul\\n18\\nVadodara";', '    return 0;', '}'],
-      ['std::string name;', 'std::cin >> name;', 'std::cout << name;'],
-      ['int number;', 'std::cin >> number;', 'std::cout << number;'],
-      ['int a, b;', 'std::cin >> a >> b;', 'std::cout << a + b;'],
-      ['int balance, purchase;', 'std::cin >> balance >> purchase;', 'std::cout << balance - purchase;'],
-      ['int boxes, items;', 'std::cin >> boxes >> items;', 'std::cout << boxes * items;'],
-      ['int slices, recipients;', 'std::cin >> slices >> recipients;', 'std::cout << slices / recipients;'],
-      ['int candies, recipients;', 'std::cin >> candies >> recipients;', 'std::cout << candies % recipients;'],
-      ['int a, b;', 'std::cin >> a >> b;', 'std::cout << a+b << " " << a-b << " " << a*b << " " << a/b << " " << a%b;'],
-    ]
-    return c[i]
-  }
-  const c = [
-    ['public class Main {', '    public static void main(String[] args) {', '        System.out.println("Hello World");', '    }', '}'],
-    ['System.out.println("Rahul");', 'System.out.println(18);', 'System.out.println("Vadodara");'],
-    ['Scanner sc = new Scanner(System.in);', 'String name = sc.next();', 'System.out.println(name);'],
-    ['Scanner sc = new Scanner(System.in);', 'int number = sc.nextInt();', 'System.out.println(number);'],
-    ['Scanner sc = new Scanner(System.in);', 'int a = sc.nextInt();', 'int b = sc.nextInt();', 'System.out.println(a + b);'],
-    ['Scanner sc = new Scanner(System.in);', 'int balance = sc.nextInt();', 'int purchase = sc.nextInt();', 'System.out.println(balance - purchase);'],
-    ['Scanner sc = new Scanner(System.in);', 'int boxes = sc.nextInt();', 'int items = sc.nextInt();', 'System.out.println(boxes * items);'],
-    ['Scanner sc = new Scanner(System.in);', 'int slices = sc.nextInt();', 'int recipients = sc.nextInt();', 'System.out.println(slices / recipients);'],
-    ['Scanner sc = new Scanner(System.in);', 'int candies = sc.nextInt();', 'int recipients = sc.nextInt();', 'System.out.println(candies % recipients);'],
-    ['Scanner sc = new Scanner(System.in);', 'int a = sc.nextInt();', 'int b = sc.nextInt();', 'System.out.println(a+b + " " + (a-b) + " " + (a*b) + " " + (a/b) + " " + (a%b));'],
-  ]
-  return c[i]
-}
+const sequentialFlowchart = (...nodes: FlowchartNode[]): FlowchartDefinition => ({
+  nodes,
+  edges: nodes.slice(0, -1).map((node, i) => ({ from: node.id, to: nodes[i + 1].id })),
+})
 
-  function makeFlowchart(i: number): string[] {
-    if (i === 0) return ['Start', 'Display Hello World', 'End']
-    if (i === 1) return ['Start', 'Store identity details', 'Display identity card', 'End']
-    if (i === 2) return ['Start', 'Input name', 'Display name', 'End']
-    if (i === 3) return ['Start', 'Input integer', 'Display integer', 'End']
-    return ['Start', 'Input required values', 'Process values', 'Display result', 'End']
+const flowchartData: FlowchartDefinition[] = [
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'display', label: 'Print Hello World', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'name', label: 'Print Name: Rahul', type: 'inputOutput' },
+    { id: 'age', label: 'Print Age: 18', type: 'inputOutput' },
+    { id: 'city', label: 'Print City: Vadodara', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-name', label: 'Read Name', type: 'inputOutput' },
+    { id: 'display-name', label: 'Print Name', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-number', label: 'Read Integer', type: 'inputOutput' },
+    { id: 'display-number', label: 'Print Integer', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read A, B', type: 'inputOutput' },
+    { id: 'calculate-sum', label: 'Sum = A + B', type: 'process' },
+    { id: 'display-sum', label: 'Print Sum', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read Balance, Purchase', type: 'inputOutput' },
+    { id: 'calculate-balance', label: 'Remaining = Balance - Purchase', type: 'process' },
+    { id: 'display-balance', label: 'Print Remaining', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read Boxes, Items per Box', type: 'inputOutput' },
+    { id: 'calculate-total', label: 'Total = Boxes × Items', type: 'process' },
+    { id: 'display-total', label: 'Print Total Items', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read Slices, Recipients', type: 'inputOutput' },
+    { id: 'calculate-quotient', label: 'Quotient = Slices / Recipients', type: 'process' },
+    { id: 'display-quotient', label: 'Print Quotient', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read Candies, Recipients', type: 'inputOutput' },
+    { id: 'calculate-remainder', label: 'Remainder = Candies % Recipients', type: 'process' },
+    { id: 'display-remainder', label: 'Print Remainder', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+  sequentialFlowchart(
+    { id: 'start', label: 'Start', type: 'terminator' },
+    { id: 'input-values', label: 'Read A, B', type: 'inputOutput' },
+    { id: 'sum', label: 'Sum = A + B', type: 'process' },
+    { id: 'difference', label: 'Difference = A - B', type: 'process' },
+    { id: 'product', label: 'Product = A × B', type: 'process' },
+    { id: 'quotient', label: 'Quotient = A / B', type: 'process' },
+    { id: 'remainder', label: 'Remainder = A % B', type: 'process' },
+    { id: 'display-results', label: 'Print All Results', type: 'inputOutput' },
+    { id: 'end', label: 'End', type: 'terminator' },
+  ),
+]
+
+  function makeFlowchart(i: number): FlowchartDefinition {
+    return experiments[i].flowchart
   }
 
   function makeQuiz(i: number, language: Language): Quiz[] {
-    const seed = seeds[i]
+    const experiment = experiments[i]
     const specific: Record<number, Quiz> = {
       0: { question: 'What output does this program print?', options: ['Hello World', 'Hello', 'World', 'No output'], answer: 0, explanation: 'The print statement sends the text Hello World to the screen.' },
       4: { question: 'If the inputs are 12 and 8, what is the sum?', options: ['20', '4', '96', '12'], answer: 0, explanation: '12 plus 8 equals 20.' },
@@ -141,22 +154,29 @@ function codeFor(lang: Language, i: number): string[] {
       ? { question: 'Which Python operator returns integer division?', options: ['//', '/', '%', '**'], answer: 0, explanation: '// performs integer division in Python.' }
       : { question: `Which statement is associated with output in ${language}?`, options: language === 'Java' ? ['System.out.println()', 'print()', 'cout', 'printf()'] : language === 'C++' ? ['std::cout', 'printf()', 'System.out.println()', 'print()'] : ['printf()', 'cout', 'print()', 'System.out.println()'], answer: 0, explanation: `It is the standard output statement used in ${language}.` }
     return [
-      { question: `What is the purpose of ${seed[0]}?`, options: ['Process or display a basic result', 'Create a database', 'Build a network', 'Draw a picture'], answer: 0, explanation: 'This experiment introduces basic input, processing or output.' },
+      { question: `What is the purpose of ${experiment.title}?`, options: ['Process or display a basic result', 'Create a database', 'Build a network', 'Draw a picture'], answer: 0, explanation: 'This experiment introduces basic input, processing or output.' },
       { question: 'Which action receives data from the student?', options: ['Input', 'Output', 'Comment', 'Header'], answer: 0, explanation: 'Input statements read values supplied to the program.' },
       { question: 'Which part usually begins program execution?', options: ['The entry point', 'The comment', 'The last line', 'The header only'], answer: 0, explanation: 'The entry point begins program execution.' },
-      specific[i] || { question: `For sample input ${seed[3].join(' and ') || 'none'}, what should be displayed?`, options: [seed[4], 'No result', 'An error', 'The input count'], answer: 0, explanation: `The program should display ${seed[4]}.` },
+      specific[i] || { question: `For sample input ${experiment.inputs.join(' and ') || 'none'}, what should be displayed?`, options: [experiment.result, 'No result', 'An error', 'The input count'], answer: 0, explanation: `The program should display ${experiment.result}.` },
       languageQuestion,
     ]
   }
 
-  const experiments: Experiment[] = seeds.map((s, i) => ({
+  const experiments: Experiment[] = experimentCatalog.map((item, i) => ({
     no: i + 1,
-    title: s[0],
-    mission: s[1],
-    description: s[2],
-    inputs: [...s[3]],
-    result: s[4],
+    title: item.title,
+    mission: item.mission,
+    description: item.description,
+    inputs: [...item.inputs],
+    result: item.expectedOutput,
     algorithm: [...algorithms[i]],
+    flowchart: flowchartData[i],
+    programs: {
+      C: createCanonicalProgram('C', i),
+      'C++': createCanonicalProgram('C++', i),
+      Python: createCanonicalProgram('Python', i),
+      Java: createCanonicalProgram('Java', i),
+    },
     quiz: [],
   }))
 
@@ -192,21 +212,50 @@ function codeFor(lang: Language, i: number): string[] {
   const key = () => `${state.language}-${state.experiment}-${state.game}`
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
+  function highlightSource(source: string) {
+    const tokenPattern = /#include\s*<[^>]+>|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\b(?:int|void|return|include|public|private|class|static|String|new|import|from|as|def|print|input|if|else|for|while|Scanner|std)\b/g
+    let output = ''
+    let cursor = 0
+    for (const match of source.matchAll(tokenPattern)) {
+      const start = match.index!
+      const token = match[0]
+      const kind = token.startsWith('#include') || token.startsWith('import ') ? 'syntax-preprocessor'
+        : token.startsWith('"') || token.startsWith("'") ? 'syntax-string'
+        : token.startsWith('//') ? 'syntax-comment'
+        : 'syntax-keyword'
+      output += escapeHtml(source.slice(cursor, start))
+      output += `<span class="${kind}">${escapeHtml(token)}</span>`
+      cursor = start + token.length
+    }
+    return output + escapeHtml(source.slice(cursor))
+  }
+
   function ensureAttempt() {
     const k = key()
     if (state.attempts[k]) return state.attempts[k]
     const exp = experiments[state.experiment - 1]
+    const flowNodes = state.game === 'flowchart' ? makeFlowchart(state.experiment - 1).nodes : undefined
+    const codeFragments = state.game === 'code'
+      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
+      : undefined
     const base = state.game === 'algorithm' ? exp.algorithm
-      : state.game === 'flowchart' ? makeFlowchart(state.experiment - 1)
-      : state.game === 'code' ? codeFor(state.language, state.experiment - 1)
+      : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
+      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
-    const items = base.map((text, i) => ({ id: `${k}-${i}`, text, placed: false }))
+    const items = base.map((text, i) => ({
+      id: `${k}-${i}`,
+      text,
+      source: codeFragments?.[i].source,
+      node: flowNodes?.[i],
+      placed: false,
+    }))
     state.attempts[k] = {
       available: [...items].sort(() => Math.random() - 0.5),
       answer: [] as typeof items,
       mistakes: 0,
       complete: false,
       quizIndex: 0,
+      incorrectIds: [],
     }
     return state.attempts[k]
   }
@@ -293,21 +342,152 @@ function codeFor(lang: Language, i: number): string[] {
     if (i === 6) return `<div class="simulation factory">${Array.from({length:6},()=>'<div class="box">8</div>').join('')}<strong>6 × 8 = 48</strong></div>`
     if (i === 7) return `<div class="simulation pizza"><div class="pizza"><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>20 ÷ 4 = 5</strong></div>`
     if (i === 8) return `<div class="simulation candy"><div class="candy-group">${Array.from({length:15},()=>'<b></b>').join('')}</div><strong>Remainder: 2</strong></div>`
-    return `<div class="simulation calculator"><div class="calculator-screen"><span>20 6</span><strong>26 · 14 · 120 · 3 · 2</strong></div></div>`
+    return `<div class="simulation calculator"><div class="calculator-screen"><span>${escapeHtml(exp.inputs.join(' '))}</span><strong>${escapeHtml(exp.result)}</strong></div></div>`
+  }
+
+  function flowchartLines(label: string, width: number) {
+    const maxChars = Math.max(12, Math.floor((width - 34) / 8))
+    const words = label.split(/\s+/)
+    const lines: string[] = []
+    let line = ''
+    words.forEach(word => {
+      if (line && `${line} ${word}`.length > maxChars) {
+        lines.push(line)
+        line = word
+      } else {
+        line = line ? `${line} ${word}` : word
+      }
+    })
+    if (line) lines.push(line)
+    return lines
+  }
+
+  function flowchartMetrics(node: FlowchartNode) {
+    const width = node.type === 'terminator' ? 200 : node.type === 'decision' ? 224 : 248
+    const lines = flowchartLines(node.label, width)
+    const height = Math.max(node.type === 'decision' ? 88 : 62, lines.length * 17 + 26)
+    return { width, height, lines }
+  }
+
+  function FlowchartNode(node: FlowchartNode, x: number, y: number, status: 'empty' | 'available' | 'placed' | 'incorrect', slot?: number) {
+    const { width, height, lines } = flowchartMetrics(node)
+    const halfWidth = width / 2
+    const halfHeight = height / 2
+    const shape = node.type === 'terminator'
+      ? `<ellipse cx="0" cy="0" rx="${halfWidth}" ry="${halfHeight}" />`
+      : node.type === 'inputOutput'
+        ? `<polygon points="${-halfWidth + 18},${-halfHeight} ${halfWidth},${-halfHeight} ${halfWidth - 18},${halfHeight} ${-halfWidth},${halfHeight}" />`
+        : node.type === 'decision'
+          ? `<polygon points="0,${-halfHeight} ${halfWidth},0 0,${halfHeight} ${-halfWidth},0" />`
+          : node.type === 'connector'
+            ? `<circle cx="0" cy="0" r="${Math.min(halfWidth, halfHeight)}" />`
+            : `<rect x="${-halfWidth}" y="${-halfHeight}" width="${width}" height="${height}" />${node.type === 'predefinedProcess' ? `<path class="process-edge" d="M ${-halfWidth + 16} ${-halfHeight} V ${halfHeight} M ${halfWidth - 16} ${-halfHeight} V ${halfHeight}" />` : ''}`
+    const lineStart = -((lines.length - 1) * 17) / 2
+    const text = lines.map((line, i) => `<tspan x="0" y="${lineStart + i * 17}">${escapeHtml(line)}</tspan>`).join('')
+    const slotAttrs = slot === undefined ? '' : ` data-slot="${slot}" tabindex="0" role="group" aria-label="Flowchart slot ${slot + 1}: ${escapeHtml(node.label)}"`
+    return `<g class="flowchart-node node-${status}" transform="translate(${x} ${y})"${slotAttrs}>${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
+  }
+
+  function flowchartLayout(definition: FlowchartDefinition) {
+    const columns = definition.nodes.map(node => node.column ?? 0)
+    const minColumn = Math.min(...columns)
+    const maxColumn = Math.max(...columns)
+    const width = 320 + (maxColumn - minColumn) * 250
+    const rowHeights = new Map<number, number>()
+    definition.nodes.forEach((node, i) => {
+      const row = node.row ?? i
+      rowHeights.set(row, Math.max(rowHeights.get(row) || 0, flowchartMetrics(node).height))
+    })
+    const orderedRows = [...rowHeights.keys()].sort((a, b) => a - b)
+    const rowCenters = new Map<number, number>()
+    let nextTop = 30
+    orderedRows.forEach(row => {
+      const height = rowHeights.get(row)!
+      rowCenters.set(row, nextTop + height / 2)
+      nextTop += height + 28
+    })
+    const positions = new Map<string, { x: number; y: number; width: number; height: number }>()
+    definition.nodes.forEach((node, i) => {
+      const metrics = flowchartMetrics(node)
+      positions.set(node.id, {
+        x: 160 + ((node.column ?? 0) - minColumn) * 250,
+        y: rowCenters.get(node.row ?? i)!,
+        width: metrics.width,
+        height: metrics.height,
+      })
+    })
+    return { width, height: nextTop + 2, positions }
+  }
+
+  function renderFlowchartDiagram(definition: FlowchartDefinition, attempt: any) {
+    const layout = flowchartLayout(definition)
+    const arrows = definition.edges.map(edge => {
+      const from = layout.positions.get(edge.from)
+      const to = layout.positions.get(edge.to)
+      if (!from || !to) return ''
+      const sourceY = from.y + from.height / 2
+      const targetY = to.y - to.height / 2
+      if (to.y > from.y) {
+        const midY = sourceY + Math.max(14, (targetY - sourceY) / 2)
+        const path = from.x === to.x
+          ? `M ${from.x} ${sourceY} V ${targetY}`
+          : `M ${from.x} ${sourceY} V ${midY} H ${to.x} V ${targetY}`
+        return `<path class="flowchart-arrow" d="${path}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${(from.x + to.x) / 2}" y="${midY - 5}">${escapeHtml(edge.label)}</text>` : ''}`
+      }
+      const routeX = layout.width - 16
+      const sourceX = from.x + from.width / 2
+      const targetX = to.x + to.width / 2
+      return `<path class="flowchart-arrow loop-arrow" d="M ${sourceX} ${from.y} H ${routeX} V ${to.y} H ${targetX}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${routeX - 4}" y="${(from.y + to.y) / 2 - 5}" text-anchor="end">${escapeHtml(edge.label)}</text>` : ''}`
+    }).join('')
+    const nodes = definition.nodes.map((node, i) => {
+      const position = layout.positions.get(node.id)!
+      return FlowchartNode(node, position.x, position.y, attempt.answer[i] ? 'placed' : 'empty', i)
+    }).join('')
+    return { ...layout, svg: `${arrows}${nodes}` }
+  }
+
+  function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
+    const definition = exp.flowchart
+    const diagram = renderFlowchartDiagram(definition, attempt)
+    const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
+    return `<div class="workspace flowchart-workspace"><div class="workspace-col flowchart-available"><div class="workspace-title">AVAILABLE BLOCKS</div>
+      <div class="block-list">${attempt.available.map((item: any) => {
+        const status = attempt.incorrectIds.includes(item.id) ? 'incorrect' : 'available'
+        const size = flowchartMetrics(item.node)
+        return `<button class="flowchart-block-button" draggable="true" data-block="${item.id}" aria-label="${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><svg class="flowchart-block-svg" viewBox="0 0 320 ${size.height + 16}" role="img" aria-label="${escapeHtml(item.node.label)}">${FlowchartNode(item.node, 160, (size.height + 16) / 2, status)}</svg></button>`
+      }).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
+      <div class="workspace-col flowchart-result"><div class="flowchart-result-heading"><div class="workspace-title">YOUR FLOWCHART</div>${complex ? '<div class="flowchart-view-controls"><button type="button" class="active" data-flow-view="fit">Fit to View</button><button type="button" data-flow-view="full">Full View</button></div>' : ''}</div>
+      <div class="flowchart-scroll ${complex ? 'complex-flowchart fit-view' : ''}" style="--diagram-width:${diagram.width}px;--diagram-height:${diagram.height}px">
+        <svg class="flowchart-diagram" viewBox="0 0 ${diagram.width} ${diagram.height}" role="img" aria-label="Your flowchart"><defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>${diagram.svg}</svg>
+      </div></div></div>`
   }
 
   function renderArrange(attempt: any, exp: Experiment) {
-    const base = state.game === 'algorithm' ? exp.algorithm
-      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1)
-      : codeFor(state.language, exp.no - 1)
     const limit = progress.mistakes[state.language][state.game] || 5
+    if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
+    if (state.game === 'code') return renderCodeWorkspace(attempt, exp, limit)
+    const base = exp.algorithm
     return `<div class="workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
-      <div class="workspace-col"><div class="workspace-title">${state.game === 'algorithm' ? 'YOUR ALGORITHM' : state.game === 'flowchart' ? 'YOUR FLOWCHART' : 'YOUR CODE'}</div>
+      <div class="workspace-col"><div class="workspace-title">${state.game === 'algorithm' ? 'YOUR ALGORITHM' : 'YOUR CODE'}</div>
       <div class="answer-list">${base.map((_: string, i: number) => {
         const item = attempt.answer[i]
         return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="${state.game === 'code' ? 'code-text' : ''}">${escapeHtml(item.text)}</span>` : ''}</div>`
       }).join('')}</div></div></div>`
+  }
+
+  function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
+    const source = exp.programs[state.language]
+    const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
+    const completedSource = attempt.reconstructedSource || (isGameComplete('code') ? source : '')
+    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
+      <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
+      <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
+      <div class="answer-list">${fragments.map((_: unknown, i: number) => {
+        const item = attempt.answer[i]
+        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre>` : ''}</div>`
+      }).join('')}</div>
+      ${completedSource ? `<details class="full-code-view" ${source.split('\n').length <= 12 ? 'open' : ''}><summary>Full Code View</summary><pre><code>${highlightSource(completedSource)}</code></pre></details>` : ''}</div></div>`
   }
 
   function renderQuiz(attempt: any) {
@@ -315,7 +495,11 @@ function codeFor(lang: Language, i: number): string[] {
     if (attempt.complete) return `<div class="quiz-complete"><div class="success-ring">✓</div><h3>Simulation quiz complete</h3><p>All questions answered correctly.</p></div>`
     const q = quiz[attempt.quizIndex]
     const options = q.options.map((option, i) => ({ option, i })).sort(() => Math.random() - 0.5)
-    return `<div class="quiz-layout"><aside class="quiz-simulation">${simulationHtml(experiments[state.experiment - 1])}<div class="quiz-input"><strong>Sample input</strong><span>${experiments[state.experiment - 1].inputs.join(' · ') || 'No input'}</span></div></aside>
+    const exp = experiments[state.experiment - 1]
+    return `<div class="quiz-layout"><aside class="quiz-simulation">${simulationHtml(exp)}
+      <div class="quiz-input"><strong>Sample input</strong><pre>${escapeHtml(exp.inputs.join('\n') || 'No input')}</pre></div>
+      <details class="quiz-code-preview"><summary>Reference Program</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>
+      <div class="quiz-output"><strong>Expected output</strong><pre>${escapeHtml(exp.result)}</pre></div></aside>
       <div class="quiz-panel"><div class="quiz-progress">Question ${attempt.quizIndex + 1} of ${quiz.length}</div><h3>${escapeHtml(q.question)}</h3>
         <div class="quiz-options">${options.map(({option,i}) => `<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div>
         <div id="quizFeedback" class="feedback"></div></div></div>`
@@ -323,9 +507,12 @@ function codeFor(lang: Language, i: number): string[] {
 
   function renderGame(exp: Experiment) {
     const attempt = ensureAttempt()
+    const codeFragments = state.game === 'code'
+      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
+      : undefined
     const base = state.game === 'algorithm' ? exp.algorithm
-      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1)
-      : state.game === 'code' ? codeFor(state.language, exp.no - 1)
+      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes.map(node => node.label)
+      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
     const progressPercent = state.game === 'quiz'
       ? attempt.complete ? 100 : Math.round(attempt.quizIndex / makeQuiz(exp.no - 1, state.language).length * 100)
@@ -342,7 +529,7 @@ function codeFor(lang: Language, i: number): string[] {
       <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit ? 'error' : ''}">${attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : attempt.complete ? 'Correct! This game is complete.' : ''}</div>
+      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>
       <div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button><button class="primary" id="nextGameBtn" ${!attempt.complete ? 'disabled' : ''}>${state.game === 'code' ? 'Next: Quiz' : state.game === 'algorithm' ? 'Next: Flowchart' : state.game === 'flowchart' ? 'Next: Code' : 'Experiment Complete'}</button></div>
     </section>
     <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === 10 ? 'disabled' : ''}>Next Experiment</button></div>`
@@ -396,6 +583,14 @@ function codeFor(lang: Language, i: number): string[] {
       state.game = (el as HTMLElement).dataset.game as GameId
       render()
     }))
+    document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
+      const wrapper = document.querySelector('.flowchart-scroll')
+      if (!wrapper) return
+      const view = (el as HTMLElement).dataset.flowView
+      wrapper.classList.toggle('fit-view', view === 'fit')
+      wrapper.classList.toggle('full-view', view === 'full')
+      document.querySelectorAll('[data-flow-view]').forEach(button => button.classList.toggle('active', button === el))
+    }))
 
     document.querySelector('#languageSelect')?.addEventListener('change', (e) => {
       state.language = (e.target as HTMLSelectElement).value as Language
@@ -428,14 +623,28 @@ function codeFor(lang: Language, i: number): string[] {
       block.addEventListener('click', () => placeBlock(block.dataset.block!))
       block.addEventListener('dragstart', e => (e as DragEvent).dataTransfer?.setData('text/plain', block.dataset.block!))
     })
-    document.querySelectorAll('[data-slot]').forEach(el => {
-      el.addEventListener('dragover', e => e.preventDefault())
-      el.addEventListener('drop', e => {
+    const flowchartScroll = document.querySelector('.flowchart-scroll')
+    if (flowchartScroll) {
+      flowchartScroll.addEventListener('dragover', e => {
+        if ((e.target as Element).closest('[data-slot]')) e.preventDefault()
+      })
+      flowchartScroll.addEventListener('drop', e => {
+        const slot = (e.target as Element).closest('[data-slot]')
+        if (!slot) return
         e.preventDefault()
         const id = (e as DragEvent).dataTransfer?.getData('text/plain')
         if (id) placeBlock(id)
       })
-    })
+    } else {
+      document.querySelectorAll('[data-slot]').forEach(el => {
+        el.addEventListener('dragover', e => e.preventDefault())
+        el.addEventListener('drop', e => {
+          e.preventDefault()
+          const id = (e as DragEvent).dataTransfer?.getData('text/plain')
+          if (id) placeBlock(id)
+        })
+      })
+    }
 
     document.querySelectorAll('[data-answer]').forEach(el => el.addEventListener('click', () => answerQuiz(Number((el as HTMLElement).dataset.answer))))
 
@@ -443,8 +652,11 @@ function codeFor(lang: Language, i: number): string[] {
     document.querySelector('#hintBtn')?.addEventListener('click', () => {
       const exp = experiments[state.experiment - 1]
       let hint = 'Place the next block in the first empty slot.'
-      if (state.game === 'code') hint = `The next line begins with: ${codeFor(state.language, exp.no - 1)[attempt.answer.length] || 'the closing block'}`
-      if (state.game === 'flowchart') hint = `The next flowchart block is: ${makeFlowchart(exp.no - 1)[attempt.answer.length]}`
+      if (state.game === 'code') {
+        const fragments = codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
+        hint = `The next code block is: ${fragments[attempt.answer.length]?.label || 'all code blocks are placed'}`
+      }
+      if (state.game === 'flowchart') hint = `The next flowchart block is: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all nodes are placed'}`
       if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm[attempt.answer.length]}`
       if (state.game === 'quiz') {
         const q = makeQuiz(exp.no - 1, state.language)[attempt.quizIndex]
@@ -495,20 +707,44 @@ function codeFor(lang: Language, i: number): string[] {
     if (attempt.complete || attempt.mistakes >= limit) return
     const item = attempt.available.find((x: any) => x.id === id)
     if (!item) return
+    const flowNodes = state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes : undefined
+    const codeFragments = state.game === 'code'
+      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
+      : undefined
     const base = state.game === 'algorithm' ? exp.algorithm
-      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1)
-      : codeFor(state.language, exp.no - 1)
+      : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
+      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
+      : []
     const expected = base[attempt.answer.length]
-    if (item.text === expected) {
+    const correct = state.game === 'flowchart'
+      ? item.node?.id === flowNodes?.[attempt.answer.length]?.id
+      : state.game === 'code'
+        ? item.id === `${key()}-${attempt.answer.length}`
+        : item.text === expected
+    if (correct) {
+      attempt.lastIncorrectId = undefined
       item.placed = true
       attempt.available = attempt.available.filter((x: any) => x.id !== id)
       attempt.answer.push(item)
       if (attempt.answer.length === base.length) {
-        attempt.complete = true
-        completeGame()
+        if (state.game === 'code') {
+          const reconstructed = attempt.answer.map((block: any) => block.source || '').join('')
+          if (reconstructed !== exp.programs[state.language]) {
+            attempt.error = 'The reconstructed program does not match the canonical source. Restart this attempt and report this issue.'
+          } else {
+            attempt.reconstructedSource = reconstructed
+            attempt.complete = true
+            completeGame()
+          }
+        } else {
+          attempt.complete = true
+          completeGame()
+        }
       }
     } else {
       attempt.mistakes++
+      attempt.lastIncorrectId = id
+      attempt.incorrectIds.push(id)
     }
     save()
     render()
