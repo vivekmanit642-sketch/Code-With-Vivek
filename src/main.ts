@@ -369,7 +369,7 @@ const flowchartData: FlowchartDefinition[] = [
     return { width, height, lines }
   }
 
-  function FlowchartNode(node: FlowchartNode, x: number, y: number, status: 'empty' | 'available' | 'placed' | 'incorrect', slot?: number) {
+  function FlowchartNode(node: FlowchartNode, x: number, y: number) {
     const { width, height, lines } = flowchartMetrics(node)
     const halfWidth = width / 2
     const halfHeight = height / 2
@@ -384,8 +384,13 @@ const flowchartData: FlowchartDefinition[] = [
             : `<rect x="${-halfWidth}" y="${-halfHeight}" width="${width}" height="${height}" />${node.type === 'predefinedProcess' ? `<path class="process-edge" d="M ${-halfWidth + 16} ${-halfHeight} V ${halfHeight} M ${halfWidth - 16} ${-halfHeight} V ${halfHeight}" />` : ''}`
     const lineStart = -((lines.length - 1) * 17) / 2
     const text = lines.map((line, i) => `<tspan x="0" y="${lineStart + i * 17}">${escapeHtml(line)}</tspan>`).join('')
-    const slotAttrs = slot === undefined ? '' : ` data-slot="${slot}" tabindex="0" role="group" aria-label="Flowchart slot ${slot + 1}: ${escapeHtml(node.label)}"`
-    return `<g class="flowchart-node node-${status}" transform="translate(${x} ${y})"${slotAttrs}>${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
+    return `<g class="flowchart-node node-placed" transform="translate(${x} ${y})">${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
+  }
+
+  function FlowchartPlaceholder(slot: number, x: number, y: number) {
+    const width = 248
+    const height = 58
+    return `<g class="flowchart-placeholder" transform="translate(${x} ${y})" data-slot="${slot}" tabindex="0" role="group" aria-label="Empty flowchart slot ${slot + 1}"><rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="6" /><text class="flowchart-placeholder-number" text-anchor="middle" dominant-baseline="middle">${slot + 1}</text></g>`
   }
 
   function flowchartLayout(definition: FlowchartDefinition) {
@@ -419,14 +424,26 @@ const flowchartData: FlowchartDefinition[] = [
     return { width, height: nextTop + 2, positions }
   }
 
-  function renderFlowchartDiagram(definition: FlowchartDefinition, attempt: any) {
+  function Flowchart(definition: FlowchartDefinition, attempt: any) {
     const layout = flowchartLayout(definition)
     const arrows = definition.edges.map(edge => {
       const from = layout.positions.get(edge.from)
       const to = layout.positions.get(edge.to)
       if (!from || !to) return ''
-      const sourceY = from.y + from.height / 2
-      const targetY = to.y - to.height / 2
+      const fromNode = definition.nodes.find(node => node.id === edge.from)!
+      const toNode = definition.nodes.find(node => node.id === edge.to)!
+      const fromPlaced = attempt.answer[definition.nodes.indexOf(fromNode)] !== undefined
+      const toPlaced = attempt.answer[definition.nodes.indexOf(toNode)] !== undefined
+      const fromHeight = fromPlaced ? from.height : 58
+      const toHeight = toPlaced ? to.height : 58
+      const sourceY = from.y + fromHeight / 2
+      const targetY = to.y - toHeight / 2
+      if (fromNode.type === 'decision' && edge.label && toNode.column !== fromNode.column) {
+        const direction = to.x > from.x ? 1 : -1
+        const sourceX = from.x + direction * (fromPlaced ? from.width / 2 : 124)
+        const labelX = (sourceX + to.x) / 2
+        return `<path class="flowchart-arrow flowchart-branch-arrow" d="M ${sourceX} ${from.y} H ${to.x} V ${targetY}" marker-end="url(#flowchart-arrowhead)" /><text class="flowchart-edge-label" x="${labelX}" y="${from.y - 8}">${escapeHtml(edge.label)}</text>`
+      }
       if (to.y > from.y) {
         const midY = sourceY + Math.max(14, (targetY - sourceY) / 2)
         const path = from.x === to.x
@@ -435,26 +452,27 @@ const flowchartData: FlowchartDefinition[] = [
         return `<path class="flowchart-arrow" d="${path}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${(from.x + to.x) / 2}" y="${midY - 5}">${escapeHtml(edge.label)}</text>` : ''}`
       }
       const routeX = layout.width - 16
-      const sourceX = from.x + from.width / 2
-      const targetX = to.x + to.width / 2
+      const sourceX = from.x + (fromPlaced ? from.width / 2 : 124)
+      const targetX = to.x + (toPlaced ? to.width / 2 : 124)
       return `<path class="flowchart-arrow loop-arrow" d="M ${sourceX} ${from.y} H ${routeX} V ${to.y} H ${targetX}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${routeX - 4}" y="${(from.y + to.y) / 2 - 5}" text-anchor="end">${escapeHtml(edge.label)}</text>` : ''}`
     }).join('')
     const nodes = definition.nodes.map((node, i) => {
       const position = layout.positions.get(node.id)!
-      return FlowchartNode(node, position.x, position.y, attempt.answer[i] ? 'placed' : 'empty', i)
+      return attempt.answer[i]
+        ? FlowchartNode(node, position.x, position.y)
+        : FlowchartPlaceholder(i, position.x, position.y)
     }).join('')
     return { ...layout, svg: `${arrows}${nodes}` }
   }
 
   function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
     const definition = exp.flowchart
-    const diagram = renderFlowchartDiagram(definition, attempt)
+    const diagram = Flowchart(definition, attempt)
     const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
     return `<div class="workspace flowchart-workspace"><div class="workspace-col flowchart-available"><div class="workspace-title">AVAILABLE BLOCKS</div>
       <div class="block-list">${attempt.available.map((item: any) => {
         const status = attempt.incorrectIds.includes(item.id) ? 'incorrect' : 'available'
-        const size = flowchartMetrics(item.node)
-        return `<button class="flowchart-block-button" draggable="true" data-block="${item.id}" aria-label="${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><svg class="flowchart-block-svg" viewBox="0 0 320 ${size.height + 16}" role="img" aria-label="${escapeHtml(item.node.label)}">${FlowchartNode(item.node, 160, (size.height + 16) / 2, status)}</svg></button>`
+        return `<button class="flowchart-block-button ${status === 'incorrect' ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" aria-label="Flowchart operation: ${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.node.label)}</span></button>`
       }).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
       <div class="workspace-col flowchart-result"><div class="flowchart-result-heading"><div class="workspace-title">YOUR FLOWCHART</div>${complex ? '<div class="flowchart-view-controls"><button type="button" class="active" data-flow-view="fit">Fit to View</button><button type="button" data-flow-view="full">Full View</button></div>' : ''}</div>
       <div class="flowchart-scroll ${complex ? 'complex-flowchart fit-view' : ''}" style="--diagram-width:${diagram.width}px;--diagram-height:${diagram.height}px">
@@ -656,7 +674,7 @@ const flowchartData: FlowchartDefinition[] = [
         const fragments = codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
         hint = `The next code block is: ${fragments[attempt.answer.length]?.label || 'all code blocks are placed'}`
       }
-      if (state.game === 'flowchart') hint = `The next flowchart block is: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all nodes are placed'}`
+      if (state.game === 'flowchart') hint = `Next operation: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all operations are placed'}`
       if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm[attempt.answer.length]}`
       if (state.game === 'quiz') {
         const q = makeQuiz(exp.no - 1, state.language)[attempt.quizIndex]

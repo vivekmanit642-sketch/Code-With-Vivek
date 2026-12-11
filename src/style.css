@@ -86,20 +86,20 @@ select { min-height:44px; width:100%; border:1px solid var(--border); border-rad
 .syntax-comment { color:var(--secondary); }
 .flowchart-workspace { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:start; }
 .flowchart-workspace .workspace-col { min-width:0; overflow:hidden; }
-.flowchart-block-button { display:block; width:100%; min-width:0; min-height:58px; border:1px solid var(--border); border-radius:8px; padding:4px; background:var(--available); }
+.flowchart-block-button { display:flex; align-items:center; width:100%; min-width:0; min-height:46px; border:1px solid var(--border); border-radius:8px; padding:9px 11px; color:var(--text); text-align:left; background:var(--available); font-size:12px; line-height:1.4; }
+.flowchart-block-button span { min-width:0; overflow-wrap:anywhere; }
 .flowchart-block-button:hover { border-color:#7690ad; }
 .flowchart-block-button:disabled { opacity:.62; }
-.flowchart-block-svg { display:block; width:100%; height:auto; max-width:100%; }
+.flowchart-block-button.incorrect { color:var(--incorrect); border-color:var(--incorrect); background:var(--incorrect-bg); }
+.flowchart-block-button.incorrect:hover { border-color:var(--incorrect); }
 .flowchart-node ellipse,.flowchart-node polygon,.flowchart-node rect,.flowchart-node circle { fill:var(--available); stroke:var(--border); stroke-width:2; vector-effect:non-scaling-stroke; }
 .flowchart-node text { fill:var(--text); font-family:Inter,"Segoe UI",system-ui,sans-serif; font-size:12px; font-weight:650; pointer-events:none; }
 .flowchart-node .process-edge { fill:none; stroke:var(--border); stroke-width:2; vector-effect:non-scaling-stroke; }
-.flowchart-node.node-empty ellipse,.flowchart-node.node-empty polygon,.flowchart-node.node-empty rect,.flowchart-node.node-empty circle { fill:var(--slot); stroke-dasharray:5 4; }
 .flowchart-node.node-placed ellipse,.flowchart-node.node-placed polygon,.flowchart-node.node-placed rect,.flowchart-node.node-placed circle { fill:var(--correct-bg); stroke:var(--correct); }
 .flowchart-node.node-placed text { fill:var(--correct); }
 .flowchart-node.node-placed .process-edge { stroke:var(--correct); }
-.flowchart-node.node-incorrect ellipse,.flowchart-node.node-incorrect polygon,.flowchart-node.node-incorrect rect,.flowchart-node.node-incorrect circle { fill:var(--incorrect-bg); stroke:var(--incorrect); }
-.flowchart-node.node-incorrect text { fill:var(--incorrect); }
-.flowchart-node.node-incorrect .process-edge { stroke:var(--incorrect); }
+.flowchart-placeholder rect { fill:var(--slot); stroke:var(--border); stroke-width:2; stroke-dasharray:6 4; vector-effect:non-scaling-stroke; }
+.flowchart-placeholder text { fill:var(--secondary); font-family:Inter,"Segoe UI",system-ui,sans-serif; font-size:14px; font-weight:750; pointer-events:none; }
 .flowchart-result-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .flowchart-view-controls { display:flex; gap:5px; }
 .flowchart-view-controls button { min-height:44px; border:1px solid var(--border); border-radius:7px; color:var(--secondary); background:var(--workspace); padding:6px 8px; font-size:11px; }
