@@ -2,12 +2,13 @@
 
 ## Scope and verification method
 
+- Audit rerun: **2026-12-11**. The source catalog and shared game engine already contained the corrections described below; this audit required no additional source-code changes. The per-experiment correction notes describe the verified project state, not edits made during this rerun.
 - The current project contains **Chapter 01 — Programming Basics only**, with Experiments 001–010 in C, C++, Python, and Java (40 language/experiment combinations). Chapters 02–15 and their experiments are not present in the repository and therefore could not be audited.
 - Complete source is generated from the experiment catalog in `src/programs.ts`. Arrangement blocks at Easy, Medium, and Hard, the completed-code view, syntax-highlighted preview, and Simulation Quiz reference display all use that generated source.
-- Exact source reconstruction was checked for every language/experiment/difficulty combination: **120/120 passed**.
-- GCC, G++, and Python 3.11 were available. All C, C++, and Python programs were compiled or run with the catalog inputs; output was compared with the expected output: **30/30 passed**. C++ was linked statically to run in the available MinGW environment.
+- Exact source reconstruction was independently checked for every language/experiment/difficulty combination: **120/120 passed**.
+- GCC, G++, and Python 3.11 were available. All C and C++ programs compiled with warnings treated as errors, and all C, C++, and Python programs ran with catalog inputs; actual output matched expected output: **30/30 passed**. C++ was linked statically to run in the available MinGW environment.
 - `javac` and `java` were not available. Java programs and their arrangement reconstruction were reviewed, but Java compilation and output are **unverified**.
-- Browser verification arranged C Experiment 010 at all three difficulty levels and confirmed the reconstructed source. The code workspace was checked at 1920, 1366, 768, 390, and 360 CSS-pixel viewport widths; no horizontal page overflow was observed.
+- Browser verification arranged C Experiment 010 at all three difficulty levels and confirmed the completed source includes its closing brace. Hint, Restart, and Next remained visible. The code workspace was checked at 1920, 1366, 768, 390, and 360 CSS-pixel viewport widths; no horizontal page overflow was observed.
 - Chapter 01 has no conditional or loop experiments, so those flowchart forms could not be tested.
 
 ## Per-experiment results

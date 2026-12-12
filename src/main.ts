@@ -43,6 +43,13 @@ const tabs: { id: GameId; label: string }[] = [
   { id: 'code', label: 'Code' },
   { id: 'quiz', label: 'Simulation Quiz' },
 ]
+const slideSteps: { title: string; game?: GameId }[] = [
+  { title: 'Mission Introduction' },
+  { title: 'Arrange Algorithm', game: 'algorithm' },
+  { title: 'Build Flowchart', game: 'flowchart' },
+  { title: 'Arrange Complete Code', game: 'code' },
+  { title: 'Simulation Quiz', game: 'quiz' },
+]
 
 const algorithms = [
   ['Start.', 'Display Hello World.', 'End.'],
@@ -136,7 +143,13 @@ const flowchartData: FlowchartDefinition[] = [
 ]
 
   function makeFlowchart(i: number): FlowchartDefinition {
-    return experiments[i].flowchart
+    const definition = experiments[i].flowchart
+    const nodes = definition.nodes.filter(node => isPlayableText(node.label))
+    const nodeIds = new Set(nodes.map(node => node.id))
+    return {
+      nodes,
+      edges: definition.edges.filter(edge => nodeIds.has(edge.from) && nodeIds.has(edge.to)),
+    }
   }
 
   function makeQuiz(i: number, language: Language): Quiz[] {
@@ -201,6 +214,8 @@ const flowchartData: FlowchartDefinition[] = [
     language: 'C' as Language,
     experiment: 1,
     game: 'algorithm' as GameId,
+    slide: 1,
+    slideDirection: 'forward' as 'forward' | 'backward',
     view: 'website' as 'website' | 'mobile',
     nav: 'games',
     attempts: {} as Record<string, any>,
@@ -210,6 +225,10 @@ const flowchartData: FlowchartDefinition[] = [
 
   const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
   const key = () => `${state.language}-${state.experiment}-${state.game}`
+  function isPlayableText(value: unknown): value is string {
+    return typeof value === 'string' && value.trim().length > 0
+  }
+
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
   function highlightSource(source: string) {
@@ -238,7 +257,7 @@ const flowchartData: FlowchartDefinition[] = [
     const codeFragments = state.game === 'code'
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm
+    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
       : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
       : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
@@ -466,7 +485,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
-    const definition = exp.flowchart
+    const definition = makeFlowchart(exp.no - 1)
     const diagram = Flowchart(definition, attempt)
     const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
     return `<div class="workspace flowchart-workspace"><div class="workspace-col flowchart-available"><div class="workspace-title">AVAILABLE BLOCKS</div>
@@ -484,7 +503,7 @@ const flowchartData: FlowchartDefinition[] = [
     const limit = progress.mistakes[state.language][state.game] || 5
     if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
     if (state.game === 'code') return renderCodeWorkspace(attempt, exp, limit)
-    const base = exp.algorithm
+    const base = exp.algorithm.filter(isPlayableText)
     return `<div class="workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
       <div class="workspace-col"><div class="workspace-title">${state.game === 'algorithm' ? 'YOUR ALGORITHM' : 'YOUR CODE'}</div>
@@ -499,6 +518,7 @@ const flowchartData: FlowchartDefinition[] = [
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
     const completedSource = attempt.reconstructedSource || (isGameComplete('code') ? source : '')
     return `<div class="workspace code-workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
+      <div class="block-list-heading"><span>${fragments.length} valid code blocks · No blank blocks</span></div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
@@ -528,7 +548,7 @@ const flowchartData: FlowchartDefinition[] = [
     const codeFragments = state.game === 'code'
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm
+    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
       : state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes.map(node => node.label)
       : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
@@ -537,10 +557,8 @@ const flowchartData: FlowchartDefinition[] = [
       : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const diff = progress.difficulty[state.language][state.game]
     const limit = progress.mistakes[state.language][state.game]
-    return `<section class="dashboard-card">
+    return `<section class="dashboard-card slide-game-card">
       <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
-      ${state.game !== 'quiz' ? `<div class="mission-row"><div class="mission-art">${simulationHtml(exp)}</div><div class="mission-copy"><span class="eyebrow">MISSION · ${exp.mission.toUpperCase()}</span><p>${exp.description}</p></div></div>` : ''}
-      <div class="game-tabs">${tabs.map(tab => `<button class="${state.game === tab.id ? 'active' : ''}" data-game="${tab.id}">${tab.label}${isGameComplete(tab.id) ? '<span class="tab-check">✓</span>' : ''}</button>`).join('')}</div>
       <div class="game-settings"><label>Difficulty Level<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Maximum Mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="game-stats"><div><span>Game XP</span><strong>${isGameComplete(state.game) ? '20' : '0'} / 20</strong></div><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
@@ -548,9 +566,60 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
       <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>
-      <div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button><button class="primary" id="nextGameBtn" ${!attempt.complete ? 'disabled' : ''}>${state.game === 'code' ? 'Next: Quiz' : state.game === 'algorithm' ? 'Next: Flowchart' : state.game === 'flowchart' ? 'Next: Code' : 'Experiment Complete'}</button></div>
-    </section>
-    <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === 10 ? 'disabled' : ''}>Next Experiment</button></div>`
+      <div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button></div>
+    </section>`
+  }
+
+  function renderMissionSlide(exp: Experiment) {
+    return `<section class="dashboard-card mission-slide">
+      <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
+      <div class="mission-row"><div class="mission-art">${simulationHtml(exp)}</div><div class="mission-copy"><span class="eyebrow">MISSION · ${exp.mission.toUpperCase()}</span><p>${exp.description}</p></div></div>
+      <div class="mission-data">
+        <article class="mission-data-card"><strong>Sample input</strong><pre>${escapeHtml(exp.inputs.join('\n') || 'No input required')}</pre></article>
+        <article class="mission-data-card"><strong>Expected output</strong><pre>${escapeHtml(exp.result)}</pre></article>
+      </div>
+      <div class="mission-start"><span>Complete the four activities in order, or use the slide navigation to explore them.</span></div>
+    </section>`
+  }
+
+  function renderSlideSidebar() {
+    return `<aside class="slide-sidebar" aria-label="Experiment slide navigation">
+      <div class="slide-sidebar-heading"><span class="eyebrow">LEARNING PATH</span><strong>5-step experiment</strong></div>
+      <ol class="slide-step-list">${slideSteps.map((step, index) => {
+        const slide = index + 1
+        const complete = step.game ? isGameComplete(step.game) : false
+        return `<li><button type="button" class="slide-step ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" aria-current="${state.slide === slide ? 'step' : 'false'}">
+          <span class="slide-step-number">${complete ? '✓' : String(slide).padStart(2, '0')}</span><span class="slide-step-title">${step.title}</span>
+        </button></li>`
+      }).join('')}</ol>
+    </aside>`
+  }
+
+  function renderSlideFlow(exp: Experiment) {
+    const step = slideSteps[state.slide - 1] || slideSteps[0]
+    state.game = step.game || 'algorithm'
+    const content = step.game ? renderGame(exp) : renderMissionSlide(exp)
+    return `<div class="slide-layout">
+      ${renderSlideSidebar()}
+      <div class="slide-main">
+        <div class="slide-main-heading"><div><span class="eyebrow">EXPERIMENT ${String(exp.no).padStart(3, '0')} · SLIDE ${state.slide} OF ${slideSteps.length}</span><h2>${step.title}</h2></div>
+          <div class="slide-progress-dots" aria-label="Slide ${state.slide} of ${slideSteps.length}">${slideSteps.map((_, index) => `<span class="${index + 1 === state.slide ? 'active' : index + 1 < state.slide ? 'visited' : ''}"></span>`).join('')}</div>
+        </div>
+        <div class="slide-swipe-handle" data-swipe-handle aria-label="Swipe up or down here to change slides"><span></span><small>Swipe up or down to change slides</small></div>
+        <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
+        <div class="slide-navigation"><button class="secondary" id="prevSlide" ${state.slide === 1 ? 'disabled' : ''}>Previous Slide</button><span>Slide ${state.slide} of ${slideSteps.length}</span><button class="primary" id="nextSlide" ${state.slide === slideSteps.length ? 'disabled' : ''}>${state.slide === 1 ? 'Start Algorithm' : 'Next Slide'}</button></div>
+        <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === experiments.length ? 'disabled' : ''}>Next Experiment</button></div>
+      </div>
+    </div>`
+  }
+
+  function goToSlide(slide: number) {
+    if (!Number.isInteger(slide) || slide < 1 || slide > slideSteps.length) return
+    state.slideDirection = slide >= state.slide ? 'forward' : 'backward'
+    state.slide = slide
+    state.game = slideSteps[slide - 1].game || 'algorithm'
+    state.nav = 'games'
+    render()
   }
 
   function render() {
@@ -559,7 +628,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (state.nav === 'home') page = renderHome()
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
-    else page = renderGame(exp)
+    else page = renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
       ${renderStats()}
@@ -594,12 +663,12 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
       state.experiment = Number((el as HTMLElement).dataset.exp)
       state.nav = 'games'
+      state.slide = 1
       state.game = 'algorithm'
       render()
     }))
-    document.querySelectorAll('[data-game]').forEach(el => el.addEventListener('click', () => {
-      state.game = (el as HTMLElement).dataset.game as GameId
-      render()
+    document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
+      goToSlide(Number((el as HTMLElement).dataset.slide))
     }))
     document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
       const wrapper = document.querySelector('.flowchart-scroll')
@@ -613,12 +682,14 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelector('#languageSelect')?.addEventListener('change', (e) => {
       state.language = (e.target as HTMLSelectElement).value as Language
       state.game = 'algorithm'
+      state.slide = 1
       state.attempts = {}
       render()
     })
     document.querySelector('#experimentSelect')?.addEventListener('change', (e) => {
       state.experiment = Number((e.target as HTMLSelectElement).value)
       state.game = 'algorithm'
+      state.slide = 1
       state.attempts = {}
       render()
     })
@@ -675,7 +746,7 @@ const flowchartData: FlowchartDefinition[] = [
         hint = `The next code block is: ${fragments[attempt.answer.length]?.label || 'all code blocks are placed'}`
       }
       if (state.game === 'flowchart') hint = `Next operation: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all operations are placed'}`
-      if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm[attempt.answer.length]}`
+      if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm.filter(isPlayableText)[attempt.answer.length]}`
       if (state.game === 'quiz') {
         const q = makeQuiz(exp.no - 1, state.language)[attempt.quizIndex]
         hint = `Consider the explanation: ${q.explanation}`
@@ -684,14 +755,36 @@ const flowchartData: FlowchartDefinition[] = [
       if (feedback) feedback.textContent = `Hint: ${hint}`
     })
 
-    document.querySelector('#nextGameBtn')?.addEventListener('click', () => {
-      if (!attempt.complete) return
-      const order: GameId[] = ['algorithm','flowchart','code','quiz']
-      const i = order.indexOf(state.game)
-      if (i < order.length - 1) { state.game = order[i + 1]; render() }
+    document.querySelector('#prevSlide')?.addEventListener('click', () => goToSlide(state.slide - 1))
+    document.querySelector('#nextSlide')?.addEventListener('click', () => goToSlide(state.slide + 1))
+    document.querySelector('#prevExp')?.addEventListener('click', () => {
+      if (state.experiment > 1) {
+        state.experiment--
+        state.slide = 1
+        state.game = 'algorithm'
+        render()
+      }
     })
-    document.querySelector('#prevExp')?.addEventListener('click', () => { if (state.experiment > 1) { state.experiment--; state.game='algorithm'; render() } })
-    document.querySelector('#nextExp')?.addEventListener('click', () => { if (state.experiment < 10) { state.experiment++; state.game='algorithm'; render() } })
+    document.querySelector('#nextExp')?.addEventListener('click', () => {
+      if (state.experiment < experiments.length) {
+        state.experiment++
+        state.slide = 1
+        state.game = 'algorithm'
+        render()
+      }
+    })
+    const swipeHandle = document.querySelector<HTMLElement>('[data-swipe-handle]')
+    let touchStartY: number | undefined
+    swipeHandle?.addEventListener('touchstart', event => {
+      touchStartY = event.changedTouches[0]?.clientY
+    }, { passive: true })
+    swipeHandle?.addEventListener('touchend', event => {
+      const touchEndY = event.changedTouches[0]?.clientY
+      if (touchStartY === undefined || touchEndY === undefined) return
+      const distance = touchStartY - touchEndY
+      if (Math.abs(distance) >= 35) goToSlide(state.slide + (distance > 0 ? 1 : -1))
+      touchStartY = undefined
+    }, { passive: true })
     document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
 
     document.querySelector('#saveProfile')?.addEventListener('click', () => {
@@ -729,7 +822,7 @@ const flowchartData: FlowchartDefinition[] = [
     const codeFragments = state.game === 'code'
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm
+    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
       : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
       : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []

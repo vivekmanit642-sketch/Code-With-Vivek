@@ -151,13 +151,30 @@ function sourceLines(source: string): string[] {
   return source.match(/[^\n]*\n|[^\n]+$/g) || []
 }
 
-function mediumFragments(source: string): CodeBlockFragment[] {
-  const lines = sourceLines(source)
+function lineFragments(source: string, linesPerFragment: number): CodeBlockFragment[] {
   const fragments: CodeBlockFragment[] = []
-  for (let i = 0; i < lines.length; i += 2) {
-    const fragment = lines.slice(i, i + 2).join('')
-    fragments.push({ source: fragment, label: fragment })
+  let pendingWhitespace = ''
+  let linesInFragment = 0
+
+  for (const line of sourceLines(source)) {
+    if (typeof line !== 'string' || line.trim().length === 0) {
+      if (fragments.length) fragments[fragments.length - 1].source += line
+      else pendingWhitespace += line
+      continue
+    }
+
+    if (linesInFragment === 0) {
+      fragments.push({ source: pendingWhitespace + line, label: line })
+      pendingWhitespace = ''
+    } else {
+      const fragment = fragments[fragments.length - 1]
+      fragment.source += line
+      fragment.label += line
+    }
+    linesInFragment = (linesInFragment + 1) % linesPerFragment
   }
+
+  if (pendingWhitespace && fragments.length) fragments[fragments.length - 1].source += pendingWhitespace
   return fragments
 }
 
@@ -172,7 +189,18 @@ function hardFragments(source: string): CodeBlockFragment[] {
 }
 
 export function codeBlocksFor(source: string, difficulty: CodeDifficulty): CodeBlockFragment[] {
-  if (difficulty === 'Easy') return sourceLines(source).map(line => ({ source: line, label: line }))
-  if (difficulty === 'Medium') return mediumFragments(source)
-  return hardFragments(source)
+  const fragments = difficulty === 'Easy'
+    ? lineFragments(source, 1)
+    : difficulty === 'Medium'
+      ? lineFragments(source, 2)
+      : hardFragments(source)
+  return fragments.filter((fragment): fragment is CodeBlockFragment =>
+    Boolean(
+      fragment &&
+      typeof fragment.source === 'string' &&
+      fragment.source.trim().length > 0 &&
+      typeof fragment.label === 'string' &&
+      fragment.label.trim().length > 0,
+    ),
+  )
 }
