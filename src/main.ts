@@ -218,6 +218,7 @@ const flowchartData: FlowchartDefinition[] = [
     slideDirection: 'forward' as 'forward' | 'backward',
     view: 'website' as 'website' | 'mobile',
     nav: 'games',
+    mobilePickerOpen: false,
     attempts: {} as Record<string, any>,
     installPrompt: null as any,
     offline: !navigator.onLine,
@@ -314,9 +315,54 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderSelects() {
+    if (state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches) {
+      return `<button class="mobile-selection-summary" id="mobileSelectionSummary" type="button">
+        <span><small>Learning Selection</small><strong>${state.language} · Chapter 01 · ${String(state.experiment).padStart(3, '0')}</strong></span>
+        <span class="mobile-selection-chevron">⌄</span>
+      </button>`
+    }
     return `<div class="control-row">
       <label>Programming Language<select id="languageSelect">${languages.map(l => `<option ${l === state.language ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Chapter<select id="chapterSelect"><option>01 — Programming Basics</option></select></label>
+    </div>`
+  }
+
+  function renderMobilePicker() {
+    if (!state.mobilePickerOpen) return ''
+    return `<div class="mobile-picker-backdrop" role="presentation">
+      <section class="mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="Choose learning content">
+        <div class="mobile-picker-grip"></div>
+        <div class="mobile-picker-heading">
+          <div><span class="eyebrow">LEARNING SELECTION</span><h2>Choose your lesson</h2></div>
+          <button type="button" class="mobile-picker-close" id="mobilePickerClose" aria-label="Close selection">×</button>
+        </div>
+        <div class="mobile-picker-section">
+          <strong>Programming Language</strong>
+          <div class="mobile-option-slider">${languages.map(language => `
+            <button type="button" class="mobile-option-card ${language === state.language ? 'selected' : ''}" data-mobile-language="${language}">
+              <span class="mobile-option-code">${language === 'C++' ? 'C+' : language === 'Python' ? 'Py' : language === 'Java' ? 'Ja' : 'C'}</span>
+              <strong>${language}</strong>
+            </button>`).join('')}</div>
+        </div>
+        <div class="mobile-picker-section">
+          <strong>Chapter</strong>
+          <div class="mobile-option-slider">
+            <button type="button" class="mobile-option-card chapter-card selected" data-mobile-chapter="1">
+              <span class="mobile-option-code">01</span>
+              <strong>Programming Basics</strong>
+            </button>
+          </div>
+        </div>
+        <div class="mobile-picker-section">
+          <strong>Experiment</strong>
+          <div class="mobile-option-slider">${experiments.map(exp => `
+            <button type="button" class="mobile-option-card experiment-card ${exp.no === state.experiment ? 'selected' : ''}" data-mobile-experiment="${exp.no}">
+              <span class="mobile-option-code">${String(exp.no).padStart(3, '0')}</span>
+              <strong>${exp.title}</strong>
+            </button>`).join('')}</div>
+        </div>
+        <button type="button" class="primary mobile-picker-done" id="mobilePickerDone">Done</button>
+      </section>
     </div>`
   }
 
@@ -632,11 +678,12 @@ const flowchartData: FlowchartDefinition[] = [
       ${renderHeader()}
       ${renderStats()}
       ${renderSelects()}
-      ${state.nav === 'games' ? `<div class="experiment-strip"><label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label></div>` : ''}
+      ${state.nav === 'games' && state.view !== 'mobile' ? `<div class="experiment-strip"><label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label></div>` : ''}
       ${renderNav()}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
     </main>
+    ${renderMobilePicker()}
     ${state.offline ? '<div class="offline-indicator">Offline mode</div>' : ''}`
     bindEvents()
   }
@@ -653,6 +700,45 @@ const flowchartData: FlowchartDefinition[] = [
   function bindEvents() {
     document.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => {
       state.view = (el as HTMLElement).dataset.view as 'website' | 'mobile'
+      state.mobilePickerOpen = false
+      render()
+    }))
+    document.querySelector('#mobileSelectionSummary')?.addEventListener('click', () => {
+      state.mobilePickerOpen = true
+      render()
+    })
+    document.querySelector('#mobilePickerClose')?.addEventListener('click', () => {
+      state.mobilePickerOpen = false
+      render()
+    })
+    document.querySelector('#mobilePickerDone')?.addEventListener('click', () => {
+      state.mobilePickerOpen = false
+      render()
+    })
+    document.querySelector('.mobile-picker-backdrop')?.addEventListener('click', event => {
+      if ((event.target as Element).classList.contains('mobile-picker-backdrop')) {
+        state.mobilePickerOpen = false
+        render()
+      }
+    })
+    document.querySelectorAll('[data-mobile-language]').forEach(el => el.addEventListener('click', () => {
+      state.language = (el as HTMLElement).dataset.mobileLanguage as Language
+      state.game = 'algorithm'
+      state.slide = 1
+      state.attempts = {}
+      state.mobilePickerOpen = false
+      render()
+    }))
+    document.querySelectorAll('[data-mobile-experiment]').forEach(el => el.addEventListener('click', () => {
+      state.experiment = Number((el as HTMLElement).dataset.mobileExperiment)
+      state.game = 'algorithm'
+      state.slide = 1
+      state.attempts = {}
+      state.mobilePickerOpen = false
+      render()
+    }))
+    document.querySelectorAll('[data-mobile-chapter]').forEach(el => el.addEventListener('click', () => {
+      state.mobilePickerOpen = false
       render()
     }))
     document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => {
@@ -772,16 +858,30 @@ const flowchartData: FlowchartDefinition[] = [
         render()
       }
     })
-    const swipeHandle = document.querySelector<HTMLElement>('[data-swipe-handle]')
+    const slideLayout = document.querySelector<HTMLElement>('.slide-layout')
+    let touchStartX: number | undefined
     let touchStartY: number | undefined
-    swipeHandle?.addEventListener('touchstart', event => {
+    slideLayout?.addEventListener('touchstart', event => {
+      const target = event.target as Element
+      if (target.closest('button, select, input, textarea, [data-swipe-handle], .code-workspace, .flowchart-scroll, .quiz-code-preview')) {
+        touchStartX = undefined
+        touchStartY = undefined
+        return
+      }
+      touchStartX = event.changedTouches[0]?.clientX
       touchStartY = event.changedTouches[0]?.clientY
     }, { passive: true })
-    swipeHandle?.addEventListener('touchend', event => {
+    slideLayout?.addEventListener('touchend', event => {
+      const touchEndX = event.changedTouches[0]?.clientX
       const touchEndY = event.changedTouches[0]?.clientY
-      if (touchStartY === undefined || touchEndY === undefined) return
-      const distance = touchStartY - touchEndY
-      if (Math.abs(distance) >= 35) goToSlide(state.slide + (distance > 0 ? 1 : -1))
+      if (touchStartX === undefined || touchStartY === undefined || touchEndX === undefined || touchEndY === undefined) return
+      const distanceY = touchStartY - touchEndY
+      const distanceX = touchStartX - touchEndX
+      const isMobile = state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches
+      if (isMobile && Math.abs(distanceY) >= 55 && Math.abs(distanceY) > Math.abs(distanceX) * 1.25) {
+        goToSlide(state.slide + (distanceY > 0 ? 1 : -1))
+      }
+      touchStartX = undefined
       touchStartY = undefined
     }, { passive: true })
     document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
