@@ -2,6 +2,10 @@
 
 ## Scope and verification method
 
+- Implementation rerun: **2026-12-12**. Chapter 01 now uses a reusable five-slide experiment flow: Mission Introduction, Arrange Algorithm, Build Flowchart, Arrange Complete Code, and Simulation Quiz.
+- The vertical slide flow includes Previous/Next slide controls, a desktop vertical sidebar, horizontal mobile slide-step navigation, and touch swipe-up/down navigation.
+- Whitespace-only and null-style source entries are filtered from Easy, Medium, and Hard arrangement fragments. Blank lines remain in canonical source reconstruction but are never generated as playable blocks.
+- Desktop and mobile responsive layout styles preserve the existing Dark Navy Blue theme, two-column code workspace, internal code scrolling, Hint, Restart, difficulty, mistake, XP, and footer features.
 - Audit rerun: **2026-12-11**. The source catalog and shared game engine already contained the corrections described below; this audit required no additional source-code changes. The per-experiment correction notes describe the verified project state, not edits made during this rerun.
 - The current project contains **Chapter 01 — Programming Basics only**, with Experiments 001–010 in C, C++, Python, and Java (40 language/experiment combinations). Chapters 02–15 and their experiments are not present in the repository and therefore could not be audited.
 - Complete source is generated from the experiment catalog in `src/programs.ts`. Arrangement blocks at Easy, Medium, and Hard, the completed-code view, syntax-highlighted preview, and Simulation Quiz reference display all use that generated source.

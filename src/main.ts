@@ -517,8 +517,7 @@ const flowchartData: FlowchartDefinition[] = [
     const source = exp.programs[state.language]
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
     const completedSource = attempt.reconstructedSource || (isGameComplete('code') ? source : '')
-    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
-      <div class="block-list-heading"><span>${fragments.length} valid code blocks · No blank blocks</span></div>
+    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div><span>${fragments.length} valid code blocks · No blank blocks</span></div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
