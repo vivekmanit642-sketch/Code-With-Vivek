@@ -569,19 +569,21 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
-    if (isGameComplete('code')) {
-      return `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>`
-    }
     const source = exp.programs[state.language]
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
+    const completed = isGameComplete('code')
+    const arranged = completed ? fragments.map(fragment => ({ text: fragment.label })) : attempt.answer
+    const availableBlocks = completed
+      ? '<div class="empty-note">All blocks placed</div>'
+      : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'
     return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div><span>${fragments.length} valid code blocks · No blank blocks</span></div>
-      <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
+      <div class="block-list">${availableBlocks}</div></div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
-        const item = attempt.answer[i]
+        const item = arranged[i]
         return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre>` : ''}</div>`
       }).join('')}</div>
-      </div></div>`
+      </div></div>${completed ? `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>` : ''}`
   }
 
   function renderCodePlayground(attempt: any, exp: Experiment) {
@@ -654,6 +656,10 @@ const flowchartData: FlowchartDefinition[] = [
     </section>`
   }
 
+  function renderReferenceCode(exp: Experiment) {
+    return `<details class="slide-reference-code"><summary>Reference Code · ${state.language}</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>`
+  }
+
   function renderSlideSidebar() {
     return `<aside class="slide-sidebar" aria-label="Experiment slide navigation">
       <div class="slide-sidebar-heading"><span class="eyebrow">LEARNING PATH</span><strong>5-step experiment</strong></div>
@@ -679,6 +685,7 @@ const flowchartData: FlowchartDefinition[] = [
         </div>
         <div class="slide-swipe-handle" data-swipe-handle aria-label="Swipe up or down here to change slides"><span></span><small>Swipe up or down to change slides</small></div>
         <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
+        ${renderReferenceCode(exp)}
         <div class="slide-navigation"><button class="secondary" id="prevSlide" ${state.slide === 1 ? 'disabled' : ''}>Previous Slide</button><span>Slide ${state.slide} of ${slideSteps.length}</span><button class="primary" id="nextSlide" ${state.slide === slideSteps.length ? 'disabled' : ''}>${state.slide === 1 ? 'Start Algorithm' : 'Next Slide'}</button></div>
         <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === experiments.length ? 'disabled' : ''}>Next Experiment</button></div>
       </div>
