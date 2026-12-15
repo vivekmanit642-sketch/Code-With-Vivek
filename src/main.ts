@@ -414,9 +414,12 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHome() {
     return `<section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
-      <div class="experiment-grid">${experiments.map(exp => `<button class="experiment-card ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
-        <span class="exp-number">${experimentComplete(exp.no) ? '✓' : String(exp.no).padStart(3,'0')}</span><span><strong>${exp.title}</strong><small>${exp.mission}</small></span>
-      </button>`).join('')}</div></section>`
+      <div class="experiment-grid">${experiments.map(exp => {
+        const completed = experimentComplete(exp.no)
+        return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
+          <span class="exp-number">${completed ? '✓' : String(exp.no).padStart(3,'0')}</span><span><strong>${exp.title}</strong><small>${exp.mission}</small></span>
+        </button>`
+      }).join('')}</div></section>`
   }
 
   function renderProfile() {
@@ -604,7 +607,7 @@ const flowchartData: FlowchartDefinition[] = [
   function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
     const source = exp.programs[state.language]
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
-    const completed = isGameComplete('code')
+    const completed = attempt.complete
     const arranged = completed ? fragments.map(fragment => ({ text: fragment.label })) : attempt.answer
     const availableBlocks = completed
       ? '<div class="empty-note">All blocks placed</div>'
@@ -661,7 +664,7 @@ const flowchartData: FlowchartDefinition[] = [
       : []
     const progressPercent = state.game === 'quiz'
       ? attempt.complete ? 100 : Math.round(attempt.quizIndex / makeQuiz(exp.no - 1, state.language).length * 100)
-      : isGameComplete(state.game) ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
+      : attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const diff = progress.difficulty[state.language][state.game]
     const limit = progress.mistakes[state.language][state.game]
     return `<section class="dashboard-card slide-game-card">
@@ -672,8 +675,8 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : isGameComplete(state.game) ? 'Correct! This game is complete.' : '')}</div>
-      <div class="game-controls">${attempt.complete || isGameComplete(state.game) ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="restartActivityBtn">Restart</button></div>
+      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>
+      <div class="game-controls">${attempt.complete ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="restartActivityBtn">Restart</button></div>
     </section>`
   }
 
@@ -733,9 +736,11 @@ const flowchartData: FlowchartDefinition[] = [
 
   function goToSlide(slide: number) {
     if (!Number.isInteger(slide) || slide < 1 || slide > slideSteps.length) return
+    const step = slideSteps[slide - 1]
     state.slideDirection = slide >= state.slide ? 'forward' : 'backward'
     state.slide = slide
-    state.game = slideSteps[slide - 1].game || 'algorithm'
+    state.game = step.game || 'algorithm'
+    if (step.game && isGameComplete(step.game)) delete state.attempts[key()]
     state.nav = 'games'
     render()
   }
@@ -773,18 +778,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function restartCurrentActivity() {
-    const currentKey = key()
-    const completed = isGameComplete(state.game)
-    delete state.attempts[currentKey]
-    if (completed) {
-      const experimentProgress = progress.completed[state.language]?.[state.experiment]
-      if (experimentProgress) {
-        delete experimentProgress[state.game]
-        if (Object.keys(experimentProgress).length === 0) delete progress.completed[state.language][state.experiment]
-      }
-      progress.xp[state.language] = Math.max(0, (progress.xp[state.language] || 0) - 20)
-      save()
-    }
+    delete state.attempts[key()]
     render()
   }
 
