@@ -680,7 +680,11 @@ const flowchartData: FlowchartDefinition[] = [
   function renderMissionSlide(exp: Experiment) {
     return `<section class="dashboard-card mission-slide">
       <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
-      <div class="mission-row"><div class="mission-art">${simulationHtml(exp)}</div><div class="mission-copy"><span class="eyebrow">MISSION · ${exp.mission.toUpperCase()}</span><p>${exp.description}</p></div></div>
+      <div class="mission-row"><div class="mission-art">
+        <div class="mission-visual-heading"><span class="eyebrow">MISSION VISUAL</span><span class="mission-visual-number">${String(exp.no).padStart(3, '0')}</span></div>
+        <div class="mission-visual-stage">${simulationHtml(exp)}</div>
+        <div class="mission-visual-flow" aria-label="Program flow"><span>START</span><i></i><span>RUN</span><i></i><span>RESULT</span></div>
+      </div><div class="mission-copy"><span class="eyebrow">MISSION · ${exp.mission.toUpperCase()}</span><p>${exp.description}</p></div></div>
       <div class="mission-data">
         <article class="mission-data-card"><strong>Sample input</strong><pre>${escapeHtml(exp.inputs.join('\n') || 'No input required')}</pre></article>
         <article class="mission-data-card"><strong>Expected output</strong><pre>${escapeHtml(exp.result)}</pre></article>
@@ -1026,20 +1030,14 @@ const flowchartData: FlowchartDefinition[] = [
         render()
       }
     })
-    const slideLayout = document.querySelector<HTMLElement>('.slide-layout')
+    const swipeHandle = document.querySelector<HTMLElement>('[data-swipe-handle]')
     let touchStartX: number | undefined
     let touchStartY: number | undefined
-    slideLayout?.addEventListener('touchstart', event => {
-      const target = event.target as Element
-      if (target.closest('button, select, input, textarea, [data-swipe-handle], .code-workspace, .flowchart-scroll, .quiz-code-preview')) {
-        touchStartX = undefined
-        touchStartY = undefined
-        return
-      }
+    swipeHandle?.addEventListener('touchstart', event => {
       touchStartX = event.changedTouches[0]?.clientX
       touchStartY = event.changedTouches[0]?.clientY
     }, { passive: true })
-    slideLayout?.addEventListener('touchend', event => {
+    swipeHandle?.addEventListener('touchend', event => {
       const touchEndX = event.changedTouches[0]?.clientX
       const touchEndY = event.changedTouches[0]?.clientY
       if (touchStartX === undefined || touchStartY === undefined || touchEndX === undefined || touchEndY === undefined) return
