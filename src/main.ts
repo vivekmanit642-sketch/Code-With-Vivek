@@ -2,6 +2,8 @@ import './style.css'
 import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 
 type Language = ProgramLanguage
+type ColorTheme = 'Dark' | 'Light' | 'High Contrast' | 'Green' | 'Yellow' | 'Red' | 'Purple' | 'Pink'
+type LayoutDensity = 'Comfortable' | 'Compact'
 type GameId = 'algorithm' | 'flowchart' | 'code' | 'quiz'
 type FlowchartNodeType = 'terminator' | 'inputOutput' | 'process' | 'decision' | 'predefinedProcess' | 'connector'
 type FlowchartNode = {
@@ -45,7 +47,23 @@ type Judge0Result = {
 }
 
 const languages: Language[] = ['C', 'C++', 'Python', 'Java']
+const colorThemes: ColorTheme[] = ['Dark', 'Light', 'High Contrast', 'Green', 'Yellow', 'Red', 'Purple', 'Pink']
+const layoutDensities: LayoutDensity[] = ['Comfortable', 'Compact']
 const judge0LanguageIds: Record<Language, number> = { C: 103, 'C++': 105, Python: 109, Java: 91 }
+
+function savedColorTheme(): ColorTheme {
+  const savedTheme = localStorage.getItem('codeWithVivekTheme')
+  const renamedThemes: Record<string, ColorTheme> = {
+    'Green & White': 'Green',
+    'Yellow & Black': 'Yellow',
+    'Red & White': 'Red',
+    'Red & Black': 'Red',
+  }
+  const migratedTheme = savedTheme ? renamedThemes[savedTheme] || savedTheme : 'Dark'
+  if (savedTheme && migratedTheme !== savedTheme) localStorage.setItem('codeWithVivekTheme', migratedTheme)
+  return colorThemes.includes(migratedTheme as ColorTheme) ? migratedTheme as ColorTheme : 'Dark'
+}
+
 const tabs: { id: GameId; label: string }[] = [
   { id: 'algorithm', label: 'Algorithm' },
   { id: 'flowchart', label: 'Flowchart' },
@@ -221,6 +239,10 @@ const flowchartData: FlowchartDefinition[] = [
   let progress: Progress = saved ? { ...defaultProgress(), ...JSON.parse(saved) } : defaultProgress()
   const state = {
     language: 'C' as Language,
+    colorTheme: savedColorTheme(),
+    layoutDensity: (layoutDensities.includes(localStorage.getItem('codeWithVivekLayout') as LayoutDensity)
+      ? localStorage.getItem('codeWithVivekLayout')
+      : 'Comfortable') as LayoutDensity,
     experiment: 1,
     game: 'algorithm' as GameId,
     slide: 1,
@@ -309,10 +331,14 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHeader() {
     return `<header class="topbar">
-      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button></div>
+      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button>${renderThemeSelect()}</div>
       ${logo()}
       <div class="header-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div>
     </header>`
+  }
+
+  function renderThemeSelect() {
+    return `<label class="theme-control"><span class="sr-only">Color Theme</span><select data-appearance="theme" aria-label="Color Theme">${colorThemes.map(theme => `<option ${theme === state.colorTheme ? 'selected' : ''}>${theme}</option>`).join('')}</select></label>`
   }
 
   function renderStats() {
@@ -331,9 +357,13 @@ const flowchartData: FlowchartDefinition[] = [
       </button>`
     }
     return `<div class="control-row">
-      <label>Programming Language<select id="languageSelect">${languages.map(l => `<option ${l === state.language ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${renderAppearanceSettings()}
       <label>Chapter<select id="chapterSelect"><option>01 — Programming Basics</option></select></label>
     </div>`
+  }
+
+  function renderAppearanceSettings() {
+    return `<label>Layout<select data-appearance="layout">${layoutDensities.map(layout => `<option ${layout === state.layoutDensity ? 'selected' : ''}>${layout}</option>`).join('')}</select></label>`
   }
 
   function renderMobilePicker() {
@@ -361,6 +391,9 @@ const flowchartData: FlowchartDefinition[] = [
               <strong>Programming Basics</strong>
             </button>
           </div>
+        </div>
+        <div class="mobile-picker-section appearance-settings">
+          ${renderAppearanceSettings()}
         </div>
         <div class="mobile-picker-section">
           <strong>Experiment</strong>
@@ -576,7 +609,7 @@ const flowchartData: FlowchartDefinition[] = [
     const availableBlocks = completed
       ? '<div class="empty-note">All blocks placed</div>'
       : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'
-    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div><span>${fragments.length} valid code blocks · No blank blocks</span></div>
+    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div></div>
       <div class="block-list">${availableBlocks}</div></div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
@@ -640,7 +673,7 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
       <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : isGameComplete(state.game) ? 'Correct! This game is complete.' : '')}</div>
-      ${state.game === 'code' && isGameComplete('code') ? '' : '<div class="game-controls"><button class="secondary" id="hintBtn">Hint</button></div>'}
+      <div class="game-controls">${state.game === 'code' && isGameComplete('code') ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="resetActivityBtn">Reset</button></div>
     </section>`
   }
 
@@ -662,7 +695,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderSlideQuickNav() {
     const labels = ['Mission', 'Algorithm', 'Flowchart', 'Code', 'Quiz']
-    const compactLabels = ['Mission', 'Algo', 'Flow', 'Code', 'Quiz']
+    const compactLabels = ['Start', 'Algo', 'Flow', 'Code', 'Quiz']
     return `<nav class="slide-quick-nav" aria-label="Experiment activities">
       ${slideSteps.map((step, index) => {
         const slide = index + 1
@@ -671,7 +704,7 @@ const flowchartData: FlowchartDefinition[] = [
           <span class="quick-label-full">${labels[index]}</span><span class="quick-label-short">${compactLabels[index]}</span>
         </button>`
       }).join('')}
-      <button type="button" class="slide-quick-reset" data-reset-current aria-label="Reset current activity" ${state.slide === 1 ? 'disabled' : ''}>Reset</button>
+      <label class="slide-language-select"><span class="sr-only">Programming Language</span><select id="slideLanguageSelect" aria-label="Programming Language">${languages.map(language => `<option ${language === state.language ? 'selected' : ''}>${language}</option>`).join('')}</select></label>
     </nav>`
   }
 
@@ -721,6 +754,8 @@ const flowchartData: FlowchartDefinition[] = [
     </main>
     ${renderMobilePicker()}
     ${state.offline ? '<div class="offline-indicator">Offline mode</div>' : ''}`
+    document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
+    document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
     bindEvents()
   }
 
@@ -781,9 +816,6 @@ const flowchartData: FlowchartDefinition[] = [
     })
     document.querySelectorAll('[data-mobile-language]').forEach(el => el.addEventListener('click', () => {
       state.language = (el as HTMLElement).dataset.mobileLanguage as Language
-      state.game = 'algorithm'
-      state.slide = 1
-      state.attempts = {}
       state.mobilePickerOpen = false
       render()
     }))
@@ -813,7 +845,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
       goToSlide(Number((el as HTMLElement).dataset.slide))
     }))
-    document.querySelector('[data-reset-current]')?.addEventListener('click', resetCurrentActivity)
+    document.querySelector('#resetActivityBtn')?.addEventListener('click', resetCurrentActivity)
     document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
       const wrapper = document.querySelector('.flowchart-scroll')
       if (!wrapper) return
@@ -823,13 +855,20 @@ const flowchartData: FlowchartDefinition[] = [
       document.querySelectorAll('[data-flow-view]').forEach(button => button.classList.toggle('active', button === el))
     }))
 
-    document.querySelector('#languageSelect')?.addEventListener('change', (e) => {
+    document.querySelector('#slideLanguageSelect')?.addEventListener('change', (e) => {
       state.language = (e.target as HTMLSelectElement).value as Language
-      state.game = 'algorithm'
-      state.slide = 1
-      state.attempts = {}
       render()
     })
+    document.querySelectorAll<HTMLSelectElement>('[data-appearance]').forEach(select => select.addEventListener('change', () => {
+      if (select.dataset.appearance === 'theme') {
+        state.colorTheme = select.value as ColorTheme
+        localStorage.setItem('codeWithVivekTheme', state.colorTheme)
+      } else {
+        state.layoutDensity = select.value as LayoutDensity
+        localStorage.setItem('codeWithVivekLayout', state.layoutDensity)
+      }
+      render()
+    }))
     document.querySelector('#experimentSelect')?.addEventListener('change', (e) => {
       state.experiment = Number((e.target as HTMLSelectElement).value)
       state.game = 'algorithm'
