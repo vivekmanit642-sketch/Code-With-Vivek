@@ -344,7 +344,7 @@ const flowchartData: FlowchartDefinition[] = [
   function renderStats() {
     return `<section class="stats-row">
       <div class="stat"><span>Completed Experiments</span><strong>${completedCount()}</strong></div>
-      <div class="stat"><span>Chapter XP</span><strong>${progress.xp[state.language] || 0}</strong></div>
+      <div class="stat"><span>Score</span><strong>${progress.xp[state.language] || 0}</strong></div>
       <div class="stat"><span>Certificates</span><strong>0 / 3</strong></div>
     </section>`
   }
@@ -673,7 +673,7 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
       <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : isGameComplete(state.game) ? 'Correct! This game is complete.' : '')}</div>
-      <div class="game-controls">${state.game === 'code' && isGameComplete('code') ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="resetActivityBtn">Reset</button></div>
+      <div class="game-controls">${attempt.complete || isGameComplete(state.game) ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="restartActivityBtn">Restart</button></div>
     </section>`
   }
 
@@ -772,15 +772,9 @@ const flowchartData: FlowchartDefinition[] = [
     save()
   }
 
-  function resetCurrentActivity() {
+  function restartCurrentActivity() {
     const currentKey = key()
-    const attempt = state.attempts[currentKey]
     const completed = isGameComplete(state.game)
-    const hasProgress = Boolean(attempt && (
-      attempt.complete || attempt.mistakes || attempt.answer?.length || attempt.quizIndex || attempt.editedSource
-    ))
-    if ((completed || hasProgress) && !window.confirm('Reset this activity? Your current attempt and any XP earned for it will be cleared.')) return
-
     delete state.attempts[currentKey]
     if (completed) {
       const experimentProgress = progress.completed[state.language]?.[state.experiment]
@@ -849,7 +843,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
       goToSlide(Number((el as HTMLElement).dataset.slide))
     }))
-    document.querySelector('#resetActivityBtn')?.addEventListener('click', resetCurrentActivity)
+    document.querySelector('#restartActivityBtn')?.addEventListener('click', restartCurrentActivity)
     document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
       const wrapper = document.querySelector('.flowchart-scroll')
       if (!wrapper) return
