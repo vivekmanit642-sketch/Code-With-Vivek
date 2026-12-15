@@ -62,9 +62,19 @@ select { min-height:44px; width:100%; border:1px solid var(--border); border-rad
 .slide-sidebar { position:sticky; top:12px; min-width:0; border:1px solid var(--border); border-radius:10px; background:var(--panel); padding:10px; }
 .slide-sidebar-heading { display:grid; gap:4px; padding:4px 5px 10px; color:var(--text); font-size:13px; }
 .slide-step-list { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
-.slide-step { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; border:1px solid transparent; border-radius:8px; padding:8px; color:var(--secondary); text-align:left; background:var(--workspace); }
+.slide-step { position:relative; display:flex; align-items:center; gap:10px; width:100%; min-height:52px; border:1px solid #31445f; border-radius:8px; padding:8px; color:var(--secondary); text-align:left; background:var(--workspace); transition:background .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.slide-step[data-step-type="mission"] { --step-accent:#38BDF8; }
+.slide-step[data-step-type="algorithm"] { --step-accent:#60A5FA; }
+.slide-step[data-step-type="flowchart"] { --step-accent:#A78BFA; }
+.slide-step[data-step-type="code"] { --step-accent:#34D399; }
+.slide-step[data-step-type="quiz"] { --step-accent:#FBBF24; }
+.slide-step::before { position:absolute; inset:9px auto 9px 0; width:3px; border-radius:0 4px 4px 0; background:var(--step-accent); content:""; }
 .slide-step:hover { border-color:var(--border); }
-.slide-step.active { border-color:var(--active); color:var(--text); background:var(--active); }
+.slide-step.active { border-color:var(--step-accent); color:white; background:#1D4ED8; box-shadow:0 0 0 2px rgba(37,99,235,.24),0 4px 14px rgba(0,0,0,.22); }
+.slide-step.active::before { inset-block:5px; width:4px; }
+.slide-step:focus-visible { outline:3px solid #E5EDF8; outline-offset:2px; }
+.slide-step.complete:not(.active) { border-color:#3F9B69; color:var(--text); background:var(--correct-bg); }
+.slide-step.complete:not(.active)::before { background:var(--correct); }
 .slide-step.complete:not(.active) .slide-step-number { color:var(--correct); border-color:#3F9B69; }
 .slide-step-number { flex:none; width:30px; height:30px; display:grid; place-items:center; border:1px solid var(--border); border-radius:50%; font-size:11px; font-weight:800; }
 .slide-step-title { font-size:12px; font-weight:700; line-height:1.35; }
@@ -131,6 +141,24 @@ select { min-height:44px; width:100%; border:1px solid var(--border); border-rad
 .code-arrangement-block { width:100%; min-width:0; padding:7px; }
 .code-arrangement-block pre,.code-arranged-fragment { min-width:0; margin:0; color:inherit; font:12px/1.5 Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
 .code-workspace .answer-slot { align-items:flex-start; min-width:0; }
+.code-complete-workspace { padding:0 14px 14px; background:var(--workspace); }
+.code-playground { border:1px solid var(--border); border-radius:9px; background:var(--slot); padding:12px; }
+.code-playground-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px; }
+.code-playground-heading h3 { margin:4px 0 0; font-size:17px; }
+.code-playground-badge { flex:none; border:1px solid #3F9B69; border-radius:999px; padding:5px 9px; color:var(--correct); background:var(--correct-bg); font-size:11px; font-weight:800; }
+.code-playground-fields { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(170px,.7fr); gap:10px; }
+.code-playground-fields label { display:grid; align-content:start; gap:6px; min-width:0; color:var(--secondary); font-size:12px; font-weight:750; }
+.code-playground-fields textarea { width:100%; min-width:0; min-height:110px; resize:vertical; border:1px solid #56718F; border-radius:8px; padding:10px; color:var(--text); background:#08111F; font:13px/1.55 Consolas,monospace; tab-size:4; }
+.code-playground-fields textarea:focus-visible { outline:3px solid #60A5FA; outline-offset:2px; }
+#codeEditor { min-height:300px; white-space:pre; }
+#codeRunInput { white-space:pre-wrap; }
+.code-playground-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.code-playground-actions button { min-width:130px; }
+.code-playground-note { margin:9px 0; color:var(--secondary); font-size:11px; line-height:1.45; }
+.code-run-status { min-height:50px; border:1px solid var(--border); border-radius:8px; padding:10px; color:var(--text); background:var(--workspace); font:12px/1.55 Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.code-run-status[data-state="running"] { border-color:#60A5FA; color:#BFDBFE; }
+.code-run-status[data-state="success"] { border-color:#3F9B69; color:var(--correct); background:var(--correct-bg); }
+.code-run-status[data-state="error"] { border-color:var(--incorrect); color:#FECACA; background:var(--incorrect-bg); }
 .full-code-view,.quiz-code-preview { min-width:0; margin-top:10px; border:1px solid var(--border); border-radius:7px; color:var(--secondary); background:var(--slot); }
 .full-code-view summary,.quiz-code-preview summary { min-height:40px; padding:11px; cursor:pointer; font-size:12px; font-weight:700; }
 .full-code-view pre,.quiz-code-preview pre { max-width:100%; max-height:48vh; margin:0; padding:10px; overflow:auto; color:var(--text); font:12px/1.55 Consolas,monospace; white-space:pre; }
@@ -317,6 +345,8 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 .mobile-preview .workspace-col { min-height:160px; max-height:none; }
 .mobile-preview .block-list,.mobile-preview .answer-list { gap:5px; }
 .mobile-preview .code-workspace .workspace-col { min-height:220px; max-height:360px; }
+.mobile-preview .code-playground-fields { grid-template-columns:minmax(0,1fr); }
+.mobile-preview #codeEditor { min-height:240px; }
 .mobile-preview .code-block { min-height:38px; padding:6px 8px; font-size:11px; }
 .mobile-preview .code-arrangement-block pre,.mobile-preview .code-arranged-fragment { font-size:11px; line-height:1.42; }
 .mobile-preview .answer-slot { min-height:38px; padding:5px 7px; }
@@ -355,6 +385,8 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
   .mission-start { align-items:flex-start; flex-direction:column; }
   .flowchart-workspace { grid-template-columns:minmax(0,1fr); }
   .workspace-col { min-height:220px; }
+  .code-playground-fields { grid-template-columns:minmax(0,1fr); }
+  #codeEditor { min-height:240px; }
   .game-stats { grid-template-columns:1fr; }
   .game-tabs { grid-template-columns:1fr 1fr; }
   .experiment-grid,.certificate-grid { grid-template-columns:1fr; }

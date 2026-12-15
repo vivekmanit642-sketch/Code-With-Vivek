@@ -35,8 +35,17 @@ type Progress = {
   mistakes: Record<string, Record<GameId, number>>
   profile: { name: string; enrollment: string; institution: string }
 }
+type Judge0Result = {
+  status?: { description?: string }
+  stdout?: string | null
+  stderr?: string | null
+  compile_output?: string | null
+  message?: string | null
+  time?: string | null
+}
 
 const languages: Language[] = ['C', 'C++', 'Python', 'Java']
+const judge0LanguageIds: Record<Language, number> = { C: 103, 'C++': 105, Python: 109, Java: 91 }
 const tabs: { id: GameId; label: string }[] = [
   { id: 'algorithm', label: 'Algorithm' },
   { id: 'flowchart', label: 'Flowchart' },
@@ -560,9 +569,11 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
+    if (isGameComplete('code')) {
+      return `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>`
+    }
     const source = exp.programs[state.language]
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
-    const completedSource = attempt.reconstructedSource || (isGameComplete('code') ? source : '')
     return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div><span>${fragments.length} valid code blocks · No blank blocks</span></div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
@@ -570,7 +581,23 @@ const flowchartData: FlowchartDefinition[] = [
         const item = attempt.answer[i]
         return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre>` : ''}</div>`
       }).join('')}</div>
-      ${completedSource ? `<details class="full-code-view" ${source.split('\n').length <= 12 ? 'open' : ''}><summary>Full Code View</summary><pre><code>${highlightSource(completedSource)}</code></pre></details>` : ''}</div></div>`
+      </div></div>`
+  }
+
+  function renderCodePlayground(attempt: any, exp: Experiment) {
+    const source = typeof attempt.editedSource === 'string'
+      ? attempt.editedSource
+      : attempt.reconstructedSource || exp.programs[state.language]
+    return `<section class="code-playground" aria-labelledby="codePlaygroundTitle">
+      <div class="code-playground-heading"><div><span class="eyebrow">CODE CHALLENGE COMPLETE</span><h3 id="codePlaygroundTitle">Edit and run your program</h3></div><span class="code-playground-badge">✓ Completed</span></div>
+      <div class="code-playground-fields">
+        <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(10, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
+        <label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(3, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(exp.inputs.join('\n'))}</textarea></label>
+      </div>
+      <div class="code-playground-actions"><button type="button" class="primary" id="runCodeBtn">Run Code</button><button type="button" class="secondary" id="resetCodeBtn">Reset to original</button></div>
+      <p class="code-playground-note">Code and input are sent to Judge0 to run. Do not enter private information.</p>
+      <div class="code-run-status" id="codeRunStatus" data-state="idle" role="status" aria-live="polite">Edit your code or input, then select Run Code.</div>
+    </section>`
   }
 
   function renderQuiz(attempt: any) {
@@ -599,7 +626,7 @@ const flowchartData: FlowchartDefinition[] = [
       : []
     const progressPercent = state.game === 'quiz'
       ? attempt.complete ? 100 : Math.round(attempt.quizIndex / makeQuiz(exp.no - 1, state.language).length * 100)
-      : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
+      : isGameComplete(state.game) ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const diff = progress.difficulty[state.language][state.game]
     const limit = progress.mistakes[state.language][state.game]
     return `<section class="dashboard-card slide-game-card">
@@ -610,8 +637,8 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>
-      <div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button></div>
+      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : isGameComplete(state.game) ? 'Correct! This game is complete.' : '')}</div>
+      ${state.game === 'code' && isGameComplete('code') ? '' : '<div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button></div>'}
     </section>`
   }
 
@@ -633,7 +660,7 @@ const flowchartData: FlowchartDefinition[] = [
       <ol class="slide-step-list">${slideSteps.map((step, index) => {
         const slide = index + 1
         const complete = step.game ? isGameComplete(step.game) : false
-        return `<li><button type="button" class="slide-step ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" aria-current="${state.slide === slide ? 'step' : 'false'}">
+        return `<li><button type="button" class="slide-step ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" data-step-type="${step.game || 'mission'}" aria-current="${state.slide === slide ? 'step' : 'false'}">
           <span class="slide-step-number">${complete ? '✓' : String(slide).padStart(2, '0')}</span><span class="slide-step-title">${step.title}</span>
         </button></li>`
       }).join('')}</ol>
@@ -792,6 +819,77 @@ const flowchartData: FlowchartDefinition[] = [
     })
 
     const attempt = ensureAttempt()
+    const codeEditor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+    codeEditor?.addEventListener('input', () => { attempt.editedSource = codeEditor.value })
+    document.querySelector<HTMLButtonElement>('#resetCodeBtn')?.addEventListener('click', () => {
+      const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+      if (editor) editor.value = experiments[state.experiment - 1].programs[state.language]
+      attempt.editedSource = undefined
+      const status = document.querySelector<HTMLElement>('#codeRunStatus')
+      if (status) {
+        status.dataset.state = 'idle'
+        status.textContent = 'Original program restored. Select Run Code to execute it.'
+      }
+    })
+    document.querySelector<HTMLButtonElement>('#runCodeBtn')?.addEventListener('click', async event => {
+      const button = event.currentTarget as HTMLButtonElement
+      const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+      const input = document.querySelector<HTMLTextAreaElement>('#codeRunInput')
+      const status = document.querySelector<HTMLElement>('#codeRunStatus')
+      const resetButton = document.querySelector<HTMLButtonElement>('#resetCodeBtn')
+      if (!editor || !input || !status) return
+
+      button.disabled = true
+      editor.disabled = true
+      input.disabled = true
+      if (resetButton) resetButton.disabled = true
+      button.textContent = 'Running…'
+      status.dataset.state = 'running'
+      status.textContent = 'Sending program to Judge0…'
+      const controller = new AbortController()
+      const timeout = window.setTimeout(() => controller.abort(), 30000)
+      try {
+        const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            language_id: judge0LanguageIds[state.language],
+            source_code: editor.value,
+            stdin: input.value,
+            cpu_time_limit: 2,
+            wall_time_limit: 5,
+            memory_limit: 128000,
+            max_file_size: 1024,
+            enable_network: false,
+          }),
+        })
+        const result = await response.json() as Judge0Result
+        if (!response.ok) throw new Error(result.message || `Compiler request failed (${response.status}).`)
+
+        const resultParts = [
+          result.compile_output ? `Compiler output:\n${result.compile_output.trim()}` : '',
+          result.stdout ? `Program output:\n${result.stdout.trimEnd()}` : '',
+          result.stderr ? `Error output:\n${result.stderr.trim()}` : '',
+          result.message || '',
+        ].filter(Boolean)
+        const runStatus = result.status?.description || 'Execution finished'
+        status.dataset.state = runStatus === 'Accepted' ? 'success' : 'error'
+        status.textContent = `${runStatus}${result.time ? ` · ${result.time}s` : ''}\n\n${resultParts.join('\n\n') || '(No output)'}`
+      } catch (error) {
+        status.dataset.state = 'error'
+        status.textContent = error instanceof DOMException && error.name === 'AbortError'
+          ? 'Run failed: the compiler request timed out. Please try again.'
+          : `Run failed: ${error instanceof Error ? error.message : 'The compiler could not run this program.'}`
+      } finally {
+        window.clearTimeout(timeout)
+        button.disabled = false
+        editor.disabled = false
+        input.disabled = false
+        if (resetButton) resetButton.disabled = false
+        button.textContent = 'Run Code'
+      }
+    })
     document.querySelectorAll('[data-block]').forEach(el => {
       const block = el as HTMLElement
       block.addEventListener('click', () => placeBlock(block.dataset.block!))
