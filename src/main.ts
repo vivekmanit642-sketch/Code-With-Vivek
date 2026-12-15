@@ -309,7 +309,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHeader() {
     return `<header class="topbar">
-      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">Website View</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button></div>
+      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button></div>
       ${logo()}
       <div class="header-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div>
     </header>`
@@ -640,7 +640,7 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
       <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : isGameComplete(state.game) ? 'Correct! This game is complete.' : '')}</div>
-      ${state.game === 'code' && isGameComplete('code') ? '' : '<div class="game-controls"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="restartBtn">Restart</button></div>'}
+      ${state.game === 'code' && isGameComplete('code') ? '' : '<div class="game-controls"><button class="secondary" id="hintBtn">Hint</button></div>'}
     </section>`
   }
 
@@ -660,17 +660,19 @@ const flowchartData: FlowchartDefinition[] = [
     return `<details class="slide-reference-code"><summary>Reference Code · ${state.language}</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>`
   }
 
-  function renderSlideSidebar() {
-    return `<aside class="slide-sidebar" aria-label="Experiment slide navigation">
-      <div class="slide-sidebar-heading"><span class="eyebrow">LEARNING PATH</span><strong>5-step experiment</strong></div>
-      <ol class="slide-step-list">${slideSteps.map((step, index) => {
+  function renderSlideQuickNav() {
+    const labels = ['Mission', 'Algorithm', 'Flowchart', 'Code', 'Quiz']
+    const compactLabels = ['Mission', 'Algo', 'Flow', 'Code', 'Quiz']
+    return `<nav class="slide-quick-nav" aria-label="Experiment activities">
+      ${slideSteps.map((step, index) => {
         const slide = index + 1
         const complete = step.game ? isGameComplete(step.game) : false
-        return `<li><button type="button" class="slide-step ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" data-step-type="${step.game || 'mission'}" aria-current="${state.slide === slide ? 'step' : 'false'}">
-          <span class="slide-step-number">${complete ? '✓' : String(slide).padStart(2, '0')}</span><span class="slide-step-title">${step.title}</span>
-        </button></li>`
-      }).join('')}</ol>
-    </aside>`
+        return `<button type="button" class="slide-quick-link ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" title="${step.title}" aria-label="${step.title}" aria-current="${state.slide === slide ? 'step' : 'false'}">
+          <span class="quick-label-full">${labels[index]}</span><span class="quick-label-short">${compactLabels[index]}</span>
+        </button>`
+      }).join('')}
+      <button type="button" class="slide-quick-reset" data-reset-current aria-label="Reset current activity" ${state.slide === 1 ? 'disabled' : ''}>Reset</button>
+    </nav>`
   }
 
   function renderSlideFlow(exp: Experiment) {
@@ -678,7 +680,7 @@ const flowchartData: FlowchartDefinition[] = [
     state.game = step.game || 'algorithm'
     const content = step.game ? renderGame(exp) : renderMissionSlide(exp)
     return `<div class="slide-layout">
-      ${renderSlideSidebar()}
+      ${renderSlideQuickNav()}
       <div class="slide-main">
         <div class="slide-main-heading"><div><span class="eyebrow">EXPERIMENT ${String(exp.no).padStart(3, '0')} · SLIDE ${state.slide} OF ${slideSteps.length}</span><h2>${step.title}</h2></div>
           <div class="slide-progress-dots" aria-label="Slide ${state.slide} of ${slideSteps.length}">${slideSteps.map((_, index) => `<span class="${index + 1 === state.slide ? 'active' : index + 1 < state.slide ? 'visited' : ''}"></span>`).join('')}</div>
@@ -729,6 +731,28 @@ const flowchartData: FlowchartDefinition[] = [
     progress.completed[state.language][state.experiment][state.game] = true
     progress.xp[state.language] = (progress.xp[state.language] || 0) + 20
     save()
+  }
+
+  function resetCurrentActivity() {
+    const currentKey = key()
+    const attempt = state.attempts[currentKey]
+    const completed = isGameComplete(state.game)
+    const hasProgress = Boolean(attempt && (
+      attempt.complete || attempt.mistakes || attempt.answer?.length || attempt.quizIndex || attempt.editedSource
+    ))
+    if ((completed || hasProgress) && !window.confirm('Reset this activity? Your current attempt and any XP earned for it will be cleared.')) return
+
+    delete state.attempts[currentKey]
+    if (completed) {
+      const experimentProgress = progress.completed[state.language]?.[state.experiment]
+      if (experimentProgress) {
+        delete experimentProgress[state.game]
+        if (Object.keys(experimentProgress).length === 0) delete progress.completed[state.language][state.experiment]
+      }
+      progress.xp[state.language] = Math.max(0, (progress.xp[state.language] || 0) - 20)
+      save()
+    }
+    render()
   }
 
   function bindEvents() {
@@ -789,6 +813,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
       goToSlide(Number((el as HTMLElement).dataset.slide))
     }))
+    document.querySelector('[data-reset-current]')?.addEventListener('click', resetCurrentActivity)
     document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
       const wrapper = document.querySelector('.flowchart-scroll')
       if (!wrapper) return
@@ -927,7 +952,6 @@ const flowchartData: FlowchartDefinition[] = [
 
     document.querySelectorAll('[data-answer]').forEach(el => el.addEventListener('click', () => answerQuiz(Number((el as HTMLElement).dataset.answer))))
 
-    document.querySelector('#restartBtn')?.addEventListener('click', () => { delete state.attempts[key()]; render() })
     document.querySelector('#hintBtn')?.addEventListener('click', () => {
       const exp = experiments[state.experiment - 1]
       let hint = 'Place the next block in the first empty slot.'
