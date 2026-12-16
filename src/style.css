@@ -808,6 +808,10 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
   .quick-label-full { display:none; }
   .quick-label-short { display:inline; }
 }
+.mobile-preview .code-workspace .workspace-col:first-child { min-height:0; }
+@media (max-width:760px) {
+  .code-workspace .workspace-col:first-child { min-height:0; }
+}
 @media (prefers-reduced-motion:reduce) {
   .slide-enter-forward,.slide-enter-backward,.mission-visual-stage { animation:none; }
 }
