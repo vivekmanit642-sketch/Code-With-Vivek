@@ -891,14 +891,15 @@ const flowchartData: FlowchartDefinition[] = [
     const source = typeof attempt.editedSource === 'string'
       ? attempt.editedSource
       : attempt.reconstructedSource || exp.programs[state.language]
+    const hasProgramInput = exp.inputs.length > 0
     return `<section class="code-playground" aria-labelledby="codePlaygroundTitle">
       <div class="code-playground-heading"><div><span class="eyebrow">CODE CHALLENGE COMPLETE</span><h3 id="codePlaygroundTitle">Edit and run your program</h3></div><span class="code-playground-badge">✓ Completed</span></div>
-      <div class="code-playground-fields">
+      <div class="code-playground-fields ${hasProgramInput ? '' : 'single-field'}">
         <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(10, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
-        <label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(3, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(exp.inputs.join('\n'))}</textarea></label>
+        ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(3, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(exp.inputs.join('\n'))}</textarea></label>` : ''}
       </div>
       <div class="code-playground-actions"><button type="button" class="primary" id="runCodeBtn">Run Code</button><button type="button" class="secondary" id="resetCodeBtn">Reset to original</button></div>
-      <p class="code-playground-note">Code and input are sent to Judge0 to run. Do not enter private information.</p>
+      <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
       <div class="code-run-status" id="codeRunStatus" data-state="idle" role="status" aria-live="polite">Edit your code or input, then select Run Code.</div>
     </section>`
   }
@@ -1356,11 +1357,11 @@ const flowchartData: FlowchartDefinition[] = [
       const input = document.querySelector<HTMLTextAreaElement>('#codeRunInput')
       const status = document.querySelector<HTMLElement>('#codeRunStatus')
       const resetButton = document.querySelector<HTMLButtonElement>('#resetCodeBtn')
-      if (!editor || !input || !status) return
+      if (!editor || !status) return
 
       button.disabled = true
       editor.disabled = true
-      input.disabled = true
+      if (input) input.disabled = true
       if (resetButton) resetButton.disabled = true
       button.textContent = 'Running…'
       status.dataset.state = 'running'
@@ -1375,7 +1376,7 @@ const flowchartData: FlowchartDefinition[] = [
           body: JSON.stringify({
             language_id: judge0LanguageIds[state.language],
             source_code: editor.value,
-            stdin: input.value,
+            stdin: input?.value || '',
             cpu_time_limit: 2,
             wall_time_limit: 5,
             memory_limit: 128000,
@@ -1404,7 +1405,7 @@ const flowchartData: FlowchartDefinition[] = [
         window.clearTimeout(timeout)
         button.disabled = false
         editor.disabled = false
-        input.disabled = false
+        if (input) input.disabled = false
         if (resetButton) resetButton.disabled = false
         button.textContent = 'Run Code'
       }

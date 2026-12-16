@@ -235,12 +235,13 @@ select { min-height:44px; width:100%; border:1px solid var(--border); border-rad
 .code-playground-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px; }
 .code-playground-heading h3 { margin:4px 0 0; font-size:18px; }
 .code-playground-badge { flex:none; border:1px solid #3F9B69; border-radius:999px; padding:5px 9px; color:var(--correct); background:var(--correct-bg); font-size:12px; font-weight:800; }
-.code-playground-fields { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(170px,.7fr); gap:10px; }
+.code-playground-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.code-playground-fields.single-field { grid-template-columns:minmax(0,1fr); }
 .code-playground-fields label { display:grid; align-content:start; gap:6px; min-width:0; color:var(--secondary); font-size:13px; font-weight:750; }
 .code-playground-fields textarea { width:100%; min-width:0; min-height:110px; resize:vertical; border:1px solid var(--border); border-radius:8px; padding:10px; color:var(--text); background:var(--slot); font:14px/1.55 Consolas,monospace; tab-size:4; }
 .code-playground-fields textarea:focus-visible { outline:3px solid #60A5FA; outline-offset:2px; }
 #codeEditor { min-height:300px; white-space:pre; }
-#codeRunInput { white-space:pre-wrap; }
+#codeRunInput { min-height:300px; white-space:pre-wrap; }
 .code-playground-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .code-playground-actions button { min-width:130px; }
 .code-playground-note { margin:9px 0; color:var(--secondary); font-size:12px; line-height:1.45; }
@@ -443,7 +444,7 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 .mobile-preview .block-list,.mobile-preview .answer-list { gap:5px; }
 .mobile-preview .code-workspace .workspace-col { min-height:220px; max-height:none; overflow:visible; overscroll-behavior:auto; }
 .mobile-preview .code-playground-fields { grid-template-columns:minmax(0,1fr); }
-.mobile-preview #codeEditor { min-height:240px; }
+.mobile-preview #codeEditor,.mobile-preview #codeRunInput { min-height:240px; }
 .mobile-preview .code-block { min-height:38px; padding:6px 8px; font-size:13px; }
 .mobile-preview .code-arrangement-block pre,.mobile-preview .code-arranged-fragment { font-size:13px; line-height:1.42; }
 .mobile-preview .answer-slot { min-height:38px; padding:5px 7px; }
@@ -734,7 +735,7 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
   .workspace-col { min-height:220px; }
   .code-workspace .workspace-col { max-height:none; overflow:visible; overscroll-behavior:auto; }
   .code-playground-fields { grid-template-columns:minmax(0,1fr); }
-  #codeEditor { min-height:240px; }
+  #codeEditor,#codeRunInput { min-height:240px; }
   .game-stats { grid-template-columns:1fr; }
   .game-tabs { grid-template-columns:1fr 1fr; }
   .experiment-grid,.certificate-grid { grid-template-columns:1fr; }
