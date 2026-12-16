@@ -512,19 +512,17 @@ const flowchartData: FlowchartDefinition[] = [
       const attempt = ensureAttempt()
       const exp = experiments[state.experiment - 1]
       const base = getBattleBase(exp)
-      const nextText = base[state.battle.sharedMoves.length]
+      const computerIndex = state.battle.sharedMoves.length
+      const nextText = base[computerIndex]
       if (!nextText) return
       state.battle.sharedMoves.push({ owner: 'C', text: nextText })
-      attempt.available = attempt.available.filter((item: any) => {
-        const label = state.game === 'flowchart' ? item.node?.label : item.text
-        return label !== nextText
-      })
+      attempt.available = attempt.available.filter((item: any) => item.id !== `${key()}-${computerIndex}`)
       state.battle.computerPlaced++
       state.battle.computerProgress = Math.round(state.battle.computerPlaced / base.length * 100)
       state.battle.battleTurn = 'player'
       if (state.battle.sharedMoves.length >= base.length) resolveBattleSequence()
       render()
-    }, 4000)
+    }, 2000)
   }
 
   function startBattle() {
@@ -1526,11 +1524,12 @@ const flowchartData: FlowchartDefinition[] = [
       : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
       : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
-    const expected = base[attempt.answer.length]
+    const expectedIndex = state.nav === 'battle' ? state.battle.sharedMoves.length : attempt.answer.length
+    const expected = base[expectedIndex]
     const correct = state.game === 'flowchart'
-      ? item.node?.id === flowNodes?.[attempt.answer.length]?.id
+      ? item.node?.id === flowNodes?.[expectedIndex]?.id
       : state.game === 'code'
-        ? item.id === `${key()}-${attempt.answer.length}`
+        ? item.id === `${key()}-${expectedIndex}`
         : item.text === expected
     if (correct) {
       attempt.lastIncorrectId = undefined
