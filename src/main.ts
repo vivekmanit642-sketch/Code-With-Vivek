@@ -68,14 +68,14 @@ const tabs: { id: GameId; label: string }[] = [
   { id: 'algorithm', label: 'Algorithm' },
   { id: 'flowchart', label: 'Flowchart' },
   { id: 'code', label: 'Code' },
-  { id: 'quiz', label: 'Simulation Quiz' },
+  { id: 'quiz', label: 'Quiz' },
 ]
 const slideSteps: { title: string; game?: GameId }[] = [
   { title: 'Mission Introduction' },
   { title: 'Arrange Algorithm', game: 'algorithm' },
   { title: 'Build Flowchart', game: 'flowchart' },
   { title: 'Arrange Complete Code', game: 'code' },
-  { title: 'Simulation Quiz', game: 'quiz' },
+  { title: 'Quiz', game: 'quiz' },
 ]
 
 const algorithms = [
@@ -181,25 +181,66 @@ const flowchartData: FlowchartDefinition[] = [
 
   function makeQuiz(i: number, language: Language): Quiz[] {
     const experiment = experiments[i]
-    const specific: Record<number, Quiz> = {
-      0: { question: 'What output does this program print?', options: ['Hello World', 'Hello', 'World', 'No output'], answer: 0, explanation: 'The print statement sends the text Hello World to the screen.' },
-      4: { question: 'If the inputs are 12 and 8, what is the sum?', options: ['20', '4', '96', '12'], answer: 0, explanation: '12 plus 8 equals 20.' },
-      5: { question: 'If balance is 500 and purchase is 125, what remains?', options: ['375', '625', '125', '500'], answer: 0, explanation: '500 minus 125 equals 375.' },
-      6: { question: 'If 6 boxes contain 8 items each, what is the total?', options: ['48', '14', '40', '6'], answer: 0, explanation: 'Multiplication gives 6 × 8 = 48.' },
-      7: { question: 'What is 20 divided into 4 equal groups?', options: ['5', '4', '16', '80'], answer: 0, explanation: 'The integer quotient of 20 divided by 4 is 5.' },
-      8: { question: 'What is the remainder when 17 is divided by 5?', options: ['2', '3', '5', '17'], answer: 0, explanation: '5 × 3 = 15, leaving a remainder of 2.' },
-      9: { question: 'For 20 and 6, which value is the remainder?', options: ['2', '3', '14', '26'], answer: 0, explanation: '20 divided by 6 leaves 2.' },
-    }
-    const languageQuestion: Quiz = language === 'Python'
-      ? { question: 'Which Python operator returns integer division?', options: ['//', '/', '%', '**'], answer: 0, explanation: '// performs integer division in Python.' }
-      : { question: `Which statement is associated with output in ${language}?`, options: language === 'Java' ? ['System.out.println()', 'print()', 'cout', 'printf()'] : language === 'C++' ? ['std::cout', 'printf()', 'System.out.println()', 'print()'] : ['printf()', 'cout', 'print()', 'System.out.println()'], answer: 0, explanation: `It is the standard output statement used in ${language}.` }
-    return [
-      { question: `What is the purpose of ${experiment.title}?`, options: ['Process or display a basic result', 'Create a database', 'Build a network', 'Draw a picture'], answer: 0, explanation: 'This experiment introduces basic input, processing or output.' },
-      { question: 'Which action receives data from the student?', options: ['Input', 'Output', 'Comment', 'Header'], answer: 0, explanation: 'Input statements read values supplied to the program.' },
-      { question: 'Which part usually begins program execution?', options: ['The entry point', 'The comment', 'The last line', 'The header only'], answer: 0, explanation: 'The entry point begins program execution.' },
-      specific[i] || { question: `For sample input ${experiment.inputs.join(' and ') || 'none'}, what should be displayed?`, options: [experiment.result, 'No result', 'An error', 'The input count'], answer: 0, explanation: `The program should display ${experiment.result}.` },
-      languageQuestion,
+    const quizzes: Quiz[][] = [
+      [
+        { question: 'What exact text is printed by this Hello World program?', options: ['Hello World', 'World Hello', 'Hello', 'Goodbye'], answer: 0, explanation: 'The output statement prints Hello World exactly.' },
+        { question: 'Which operation is the main task in this program?', options: ['Display output', 'Read two numbers', 'Calculate division', 'Sort a list'], answer: 0, explanation: 'Hello World only displays text and does not require input or calculation.' },
+        { question: 'What happens when the print statement is removed?', options: ['Nothing is displayed', 'Rahul is displayed', 'The program asks for input', 'A number is calculated'], answer: 0, explanation: 'Without the output statement, the program produces no output.' },
+      ],
+      [
+        { question: 'How many lines are printed by this personal details program?', options: ['3', '1', '4', '2'], answer: 0, explanation: 'The program prints name, age and city on three lines.' },
+        { question: 'Which value belongs to the age field?', options: ['18', 'Rahul', 'Vadodara', 'None'], answer: 0, explanation: 'The sample details define 18 as the age.' },
+        { question: 'What is the first line of the identity card output?', options: ['Rahul', '18', 'Vadodara', 'ID CARD'], answer: 0, explanation: 'Rahul is printed as the first detail.' },
+      ],
+      [
+        { question: 'What value is read and printed back by this program?', options: ['Rahul', '42', '18', 'Vadodara'], answer: 0, explanation: 'The program stores Rahul as the entered name and prints it.' },
+        { question: 'Which input operation reads the name?', options: ['Input statement', 'Output statement', 'Header', 'Comment'], answer: 0, explanation: 'The input statement receives the name before it is printed.' },
+        { question: 'What happens if the name input is Vivek?', options: ['Vivek is printed', 'Rahul is printed', 'No output appears', 'A number is printed'], answer: 0, explanation: 'The program prints the name entered by the user.' },
+      ],
+      [
+        { question: 'If 42 is entered, what does this program display?', options: ['42', '24', '0', 'Nothing'], answer: 0, explanation: 'The integer entered is stored and then printed unchanged.' },
+        { question: 'Which data type is used for the entered integer?', options: ['Integer', 'String', 'Boolean', 'Character'], answer: 0, explanation: 'The program reads and stores the value as an integer.' },
+        { question: 'What is the purpose of the input statement here?', options: ['Receive a number', 'Print the heading', 'Calculate the sum', 'End the program'], answer: 0, explanation: 'The input statement receives the integer from the user.' },
+      ],
+      [
+        { question: 'If the inputs are 12 and 8, what is their sum?', options: ['20', '4', '96', '12'], answer: 0, explanation: '12 plus 8 equals 20.' },
+        { question: 'Which arithmetic operation is used?', options: ['Addition', 'Subtraction', 'Multiplication', 'Division'], answer: 0, explanation: 'The program adds the two entered numbers.' },
+        { question: 'Which variable should contain the final sum?', options: ['sum', 'difference', 'remainder', 'input'], answer: 0, explanation: 'The sum variable stores a plus b.' },
+      ],
+      [
+        { question: 'If balance is 500 and purchase is 125, what remains?', options: ['375', '625', '125', '500'], answer: 0, explanation: '500 minus 125 equals 375.' },
+        { question: 'Which formula is used in this program?', options: ['Balance - Purchase', 'Balance + Purchase', 'Balance × Purchase', 'Balance / Purchase'], answer: 0, explanation: 'The remaining amount is balance minus purchase.' },
+        { question: 'What should be printed after a 125 purchase from 500?', options: ['375', '125', '500', '625'], answer: 0, explanation: 'Subtracting 125 from 500 leaves 375.' },
+      ],
+      [
+        { question: 'If 6 boxes contain 8 items each, what is the total?', options: ['48', '14', '40', '6'], answer: 0, explanation: 'Multiplication gives 6 × 8 = 48.' },
+        { question: 'Which operation finds the total items?', options: ['Multiplication', 'Addition', 'Division', 'Remainder'], answer: 0, explanation: 'Multiplying boxes by items per box gives the total.' },
+        { question: 'What should the result variable represent?', options: ['Total items', 'Number of boxes', 'Items in one box', 'Remaining items'], answer: 0, explanation: 'The result variable stores boxes multiplied by items per box.' },
+      ],
+      [
+        { question: 'What is 20 divided into 4 equal groups?', options: ['5', '4', '16', '80'], answer: 0, explanation: 'The integer quotient of 20 divided by 4 is 5.' },
+        { question: 'Which value is the dividend here?', options: ['20', '4', '5', '80'], answer: 0, explanation: '20 is divided by 4, so 20 is the dividend.' },
+        { question: 'If slices is 20 and recipients is 4, what is the quotient?', options: ['5', '16', '24', '80'], answer: 0, explanation: 'The quotient is 20 / 4, which equals 5.' },
+      ],
+      [
+        { question: 'What is the remainder when 17 is divided by 5?', options: ['2', '3', '5', '17'], answer: 0, explanation: '5 × 3 = 15, leaving a remainder of 2.' },
+        { question: 'Which operator is used to find the remainder?', options: ['%', '/', '*', '++'], answer: 0, explanation: 'The remainder operator (%) returns the leftover value.' },
+        { question: 'If candies is 17 and recipients is 5, how many remain?', options: ['2', '3', '5', '12'], answer: 0, explanation: 'After 15 candies are distributed, 2 remain.' },
+      ],
+      [
+        { question: 'For 20 and 6, what is the remainder?', options: ['2', '3', '14', '26'], answer: 0, explanation: '20 divided by 6 leaves a remainder of 2.' },
+        { question: 'Which result should be 26 for inputs 20 and 6?', options: ['Sum', 'Difference', 'Quotient', 'Remainder'], answer: 0, explanation: '20 plus 6 equals 26.' },
+        { question: 'Which arithmetic result is 120 for inputs 20 and 6?', options: ['Product', 'Sum', 'Difference', 'Remainder'], answer: 0, explanation: '20 multiplied by 6 equals 120.' },
+      ],
     ]
+    const languageQuestion: Quiz = language === 'Python'
+      ? { question: `Which Python operation is used by the ${experiment.title} program where needed?`, options: ['int(input())', 'print()', '//', 'Both input and output may be used'], answer: 3, explanation: 'Python programs use input(), int(), and print() according to the experiment.' }
+      : language === 'Java'
+        ? { question: `Which Java output statement is used in ${experiment.title}?`, options: ['System.out.println()', 'cout', 'printf()', 'print()'], answer: 0, explanation: 'Java uses System.out.println() to print a complete output line.' }
+        : language === 'C++'
+          ? { question: `Which C++ output statement is used in ${experiment.title}?`, options: ['std::cout', 'System.out.println()', 'print()', 'puts()'], answer: 0, explanation: 'C++ uses std::cout with the output stream operator.' }
+          : { question: `Which C output function is used in ${experiment.title}?`, options: ['printf()', 'cout', 'print()', 'System.out.println()'], answer: 0, explanation: 'C uses printf() to display formatted output.' }
+    return [...quizzes[i], languageQuestion]
   }
 
   const experiments: Experiment[] = experimentCatalog.map((item, i) => ({
@@ -247,13 +288,39 @@ const flowchartData: FlowchartDefinition[] = [
     game: 'algorithm' as GameId,
     slide: 1,
     slideDirection: 'forward' as 'forward' | 'backward',
+    introLine: 0,
+    introLineKey: '',
     view: 'website' as 'website' | 'mobile',
     nav: 'games',
     mobilePickerOpen: false,
     attempts: {} as Record<string, any>,
+    battle: {
+      active: false,
+      mode: 'device' as 'device' | 'local' | 'online',
+      round: 0,
+      stage: 0,
+      rounds: [] as number[],
+      games: [] as ('algorithm' | 'flowchart' | 'code')[],
+      playerXP: 0,
+      computerXP: 0,
+      computerProgress: 0,
+      computerPlaced: 0,
+      battleTurn: 'player' as 'player' | 'computer',
+      sharedMoves: [] as { owner: 'P' | 'C'; text: string }[],
+      playerStreak: 0,
+      seconds: 60,
+      timerRunning: false,
+      complete: false,
+      roundResolved: false,
+      stepComplete: false,
+      stepWinner: '' as '' | 'Player' | 'Computer' | 'Draw',
+    },
     installPrompt: null as any,
     offline: !navigator.onLine,
   }
+  let battleCountdownHandle: number | undefined
+  let battleComputerHandle: number | undefined
+  let battleComputerTimeout: number | undefined
 
   const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
   const key = () => `${state.language}-${state.experiment}-${state.game}`
@@ -376,14 +443,6 @@ const flowchartData: FlowchartDefinition[] = [
           <button type="button" class="mobile-picker-close" id="mobilePickerClose" aria-label="Close selection">×</button>
         </div>
         <div class="mobile-picker-section">
-          <strong>Programming Language</strong>
-          <div class="mobile-option-slider">${languages.map(language => `
-            <button type="button" class="mobile-option-card ${language === state.language ? 'selected' : ''}" data-mobile-language="${language}">
-              <span class="mobile-option-code">${language === 'C++' ? 'C+' : language === 'Python' ? 'Py' : language === 'Java' ? 'Ja' : 'C'}</span>
-              <strong>${language}</strong>
-            </button>`).join('')}</div>
-        </div>
-        <div class="mobile-picker-section">
           <strong>Chapter</strong>
           <div class="mobile-option-slider">
             <button type="button" class="mobile-option-card chapter-card selected" data-mobile-chapter="1">
@@ -409,7 +468,189 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderNav() {
-    return `<nav class="nav">${[['home','Home'],['games','Games'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
+    return `<nav class="nav">${[['home','Home'],['games','Games'],['battle','Battle'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
+  }
+
+  function stopBattleTimers() {
+    if (battleCountdownHandle !== undefined) window.clearInterval(battleCountdownHandle)
+    if (battleComputerHandle !== undefined) window.clearInterval(battleComputerHandle)
+    if (battleComputerTimeout !== undefined) window.clearTimeout(battleComputerTimeout)
+    battleCountdownHandle = undefined
+    battleComputerHandle = undefined
+    battleComputerTimeout = undefined
+  }
+
+  function startBattleTimers() {
+    stopBattleTimers()
+    battleCountdownHandle = window.setInterval(() => {
+      if (state.nav !== 'battle' || !state.battle.active || state.battle.roundResolved) return
+      state.battle.seconds--
+      if (state.battle.seconds <= 0) {
+        state.battle.seconds = 0
+        state.battle.timerRunning = false
+        const exp = experiments[state.experiment - 1]
+        const base = getBattleBase(exp)
+        while (state.battle.sharedMoves.length < base.length) {
+          state.battle.sharedMoves.push({ owner: 'C', text: base[state.battle.sharedMoves.length] })
+        }
+        resolveBattleSequence()
+      }
+      const timer = document.querySelector('#battleTimer')
+      if (timer) {
+        timer.textContent = `⏱ ${state.battle.seconds}s`
+        timer.classList.toggle('danger', state.battle.seconds <= 10)
+      }
+    }, 1000)
+
+  }
+
+  function scheduleComputerMove() {
+    if (battleComputerTimeout !== undefined) window.clearTimeout(battleComputerTimeout)
+    battleComputerTimeout = window.setTimeout(() => {
+      if (state.nav !== 'battle' || !state.battle.active || state.battle.roundResolved || state.battle.stepComplete) return
+      if (state.battle.battleTurn !== 'computer') return
+      const attempt = ensureAttempt()
+      const exp = experiments[state.experiment - 1]
+      const base = getBattleBase(exp)
+      const nextText = base[state.battle.sharedMoves.length]
+      if (!nextText) return
+      state.battle.sharedMoves.push({ owner: 'C', text: nextText })
+      attempt.available = attempt.available.filter((item: any) => {
+        const label = state.game === 'flowchart' ? item.node?.label : item.text
+        return label !== nextText
+      })
+      state.battle.computerPlaced++
+      state.battle.computerProgress = Math.round(state.battle.computerPlaced / base.length * 100)
+      state.battle.battleTurn = 'player'
+      if (state.battle.sharedMoves.length >= base.length) resolveBattleSequence()
+      render()
+    }, 4000)
+  }
+
+  function startBattle() {
+    state.battle.mode = 'device'
+    state.battle.round = 1
+    state.battle.stage = 0
+    state.battle.playerXP = 0
+    state.battle.computerXP = 0
+    state.battle.computerProgress = 0
+    state.battle.computerPlaced = 0
+    state.battle.battleTurn = 'player'
+    state.battle.sharedMoves = []
+    state.battle.battleTurn = 'player'
+    state.battle.sharedMoves = []
+    state.battle.playerStreak = 0
+    state.battle.seconds = 60
+    state.battle.timerRunning = true
+    state.battle.complete = false
+    state.battle.roundResolved = false
+    state.battle.stepComplete = false
+    state.battle.stepWinner = ''
+    state.battle.active = true
+    state.attempts = {}
+    prepareBattleRound()
+    startBattleTimers()
+  }
+
+  function prepareBattleRound() {
+    const battleGames: ('algorithm' | 'flowchart' | 'code')[] = ['algorithm', 'flowchart', 'code']
+    if (state.battle.stage === 0) {
+      state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
+    }
+    state.game = battleGames[state.battle.stage]
+    state.battle.computerProgress = 0
+    state.battle.computerPlaced = 0
+    state.battle.roundResolved = false
+    state.battle.stepComplete = false
+    state.battle.stepWinner = ''
+    state.battle.seconds = 60
+    state.battle.timerRunning = true
+    state.slide = 1
+    state.attempts = {}
+  }
+
+  function advanceBattleRound() {
+    if (state.battle.stage < 2) {
+      state.battle.stage++
+    } else {
+      state.battle.stage = 0
+      state.battle.round++
+    }
+    prepareBattleRound()
+    startBattleTimers()
+    render()
+  }
+
+  function resolveBattleSequence() {
+    if (state.battle.stepComplete) return
+    const playerMoves = state.battle.sharedMoves.filter(move => move.owner === 'P').length
+    const computerMoves = state.battle.sharedMoves.filter(move => move.owner === 'C').length
+    state.battle.stepComplete = true
+    state.battle.roundResolved = true
+    if (playerMoves > computerMoves) {
+      state.battle.playerXP += 20
+      state.battle.playerStreak++
+      state.battle.stepWinner = 'Player'
+    } else if (computerMoves > playerMoves) {
+      state.battle.computerXP += 20
+      state.battle.playerStreak = 0
+      state.battle.stepWinner = 'Computer'
+    } else {
+      state.battle.stepWinner = 'Draw'
+    }
+    state.battle.timerRunning = false
+  }
+
+  function getBattleBase(exp: Experiment) {
+    if (state.game === 'algorithm') return exp.algorithm.filter(isPlayableText)
+    if (state.game === 'flowchart') return makeFlowchart(exp.no - 1).nodes.map(node => node.label)
+    return codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code).map(fragment => fragment.label)
+  }
+
+  function renderBattle() {
+    if (!state.battle.active) {
+      return `<section class="page-card battle-page">
+        <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
+        <div class="battle-mode-grid">
+          <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play vs Device</strong><small>Adaptive Computer opponent</small></button>
+          <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
+        </div></div>
+      </section>`
+    }
+
+    if (state.battle.complete) {
+      const winner = state.battle.playerXP === state.battle.computerXP
+        ? 'Draw'
+        : state.battle.playerXP > state.battle.computerXP ? 'Player Wins' : 'Computer Wins'
+      return `<section class="page-card battle-page">
+        <div class="battle-result"><span class="eyebrow">BATTLE COMPLETE</span><h1>${winner}</h1>
+        <div class="battle-score"><div><span>Player</span><strong>${state.battle.playerXP} XP</strong></div><div><span>Computer</span><strong>${state.battle.computerXP} XP</strong></div></div>
+        <button class="primary" id="battleAgainBtn">Play Again</button></div>
+      </section>`
+    }
+
+    const exp = experiments[state.experiment - 1]
+    const attempt = ensureAttempt()
+    const base = getBattleBase(exp)
+    const playerProgress = attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
+    const gameLabel = tabs.find(tab => tab.id === state.game)?.label || 'Algorithm'
+    const computerProgress = state.battle.computerProgress
+    const turnLabel = state.battle.battleTurn === 'player' ? 'Your turn — place one block' : 'Computer turn'
+    const sharedSlots = base.map((text, i) => {
+      const move = state.battle.sharedMoves[i]
+      return `<div class="battle-shared-slot ${move ? 'filled' : ''}"><span class="battle-slot-number">${i + 1}</span>${move ? `<strong>${escapeHtml(move.text)}</strong><b class="${move.owner === 'P' ? 'owner-player' : 'owner-computer'}">${move.owner}</b>` : '<span class="battle-slot-empty">Waiting</span>'}</div>`
+    }).join('')
+
+    return `<section class="page-card battle-page">
+      <div class="battle-heading"><div><span class="eyebrow">DEVICE CHALLENGE · #${state.battle.round} · STEP ${state.battle.stage + 1} OF 3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
+      <div class="battle-scoreboard"><div><span class="battle-participant"><span class="battle-avatar player-avatar">P</span><span>Player · ${state.battle.playerStreak} streak</span></span><strong>${state.battle.playerXP} XP</strong><div class="progress-track"><span style="width:${playerProgress}%"></span></div></div>
+      <div><span class="battle-participant"><span class="battle-avatar computer-avatar">C</span><span>Computer</span></span><strong>${state.battle.computerXP} XP</strong><div class="progress-track"><span style="width:${computerProgress}%"></span></div></div></div>
+      <div class="battle-turn-row"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length} / ${base.length} moves</span></div>
+      <div class="battle-shared-list">${sharedSlots}</div>
+      ${renderBattleAvailableBlocks(attempt)}
+      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="success-ring">✓</span><h2>Congratulations!</h2><p>${state.battle.stepWinner} wins this ${gameLabel} step</p><button class="primary" id="nextBattleStepBtn">Next</button></div>` : ''}
+      <div class="battle-round-status"><span>${attempt.complete ? 'Step complete' : 'Place one block in your turn'}</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
+    </section>`
   }
 
   function renderHome() {
@@ -434,8 +675,10 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderAwards() {
     const done = completedCount()
+    const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerXP: number; computerXP: number; date: string } | null
     const milestones = [['Foundation Certificate',50,'Foundation'],['Intermediate Certificate',100,'Intermediate'],['Advanced Certificate',150,'Advanced']]
     return `<section class="page-card awards"><div class="section-heading"><div><span class="eyebrow">${state.language}</span><h2>Certificate Achievement Centre</h2></div></div>
+      ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattle.playerXP === lastBattle.computerXP ? 'Draw' : lastBattle.playerXP > lastBattle.computerXP ? 'Player Victory' : 'Computer Victory'}</h3><p>Player ${lastBattle.playerXP} XP · Computer ${lastBattle.computerXP} XP</p></div></article>` : ''}
       <div class="certificate-grid">${milestones.map(([title,need]) => `<article class="certificate-card"><div class="certificate-seal">★</div><h3>${title}</h3><p>${need} experiments</p>
         <div class="mini-progress"><span style="width:${Math.min(done / Number(need) * 100,100)}%"></span></div><strong>${done} / ${need} completed</strong><span class="locked">🔒 Locked</span>
         <button class="secondary" id="previewCertificate" disabled>Preview Certificate</button></article>`).join('')}</div></section>`
@@ -590,6 +833,14 @@ const flowchartData: FlowchartDefinition[] = [
       </div></div></div>`
   }
 
+  function renderBattleAvailableBlocks(attempt: any) {
+    const disabled = attempt.complete || state.battle.battleTurn !== 'player'
+    return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
+      const label = state.game === 'flowchart' ? item.node?.label : item.text
+      return `<button type="button" class="battle-block" data-block="${item.id}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(label)}</span></button>`
+    }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></div>`
+  }
+
   function renderArrange(attempt: any, exp: Experiment) {
     const limit = progress.mistakes[state.language][state.game] || 5
     if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
@@ -640,17 +891,11 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderQuiz(attempt: any) {
     const quiz = makeQuiz(state.experiment - 1, state.language)
-    if (attempt.complete) return `<div class="quiz-complete"><div class="success-ring">✓</div><h3>Simulation quiz complete</h3><p>All questions answered correctly.</p></div>`
+    if (attempt.complete) return `<div class="quiz-complete"><div class="success-ring">✓</div><h3>Quiz complete</h3><p>All questions answered correctly.</p></div>`
     const q = quiz[attempt.quizIndex]
     const options = q.options.map((option, i) => ({ option, i })).sort(() => Math.random() - 0.5)
-    const exp = experiments[state.experiment - 1]
-    return `<div class="quiz-layout"><aside class="quiz-simulation">${simulationHtml(exp)}
-      <div class="quiz-input"><strong>Sample input</strong><pre>${escapeHtml(exp.inputs.join('\n') || 'No input')}</pre></div>
-      <details class="quiz-code-preview"><summary>Reference Program</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>
-      <div class="quiz-output"><strong>Expected output</strong><pre>${escapeHtml(exp.result)}</pre></div></aside>
-      <div class="quiz-panel"><div class="quiz-progress">Question ${attempt.quizIndex + 1} of ${quiz.length}</div><h3>${escapeHtml(q.question)}</h3>
-        <div class="quiz-options">${options.map(({option,i}) => `<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div>
-        <div id="quizFeedback" class="feedback"></div></div></div>`
+    return `<div class="quiz-layout"><div class="quiz-panel"><div class="quiz-progress">Question ${attempt.quizIndex + 1} of ${quiz.length}</div><h3>${escapeHtml(q.question)}</h3>
+      <div class="quiz-options">${options.map(({option,i}) => `<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div></div></div>`
   }
 
   function renderGame(exp: Experiment) {
@@ -673,30 +918,201 @@ const flowchartData: FlowchartDefinition[] = [
         <label>Maximum Mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="game-stats"><div><span>Game XP</span><strong>${isGameComplete(state.game) ? '20' : '0'} / 20</strong></div><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
       <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
-      <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete the simulation.' : 'Place every block in the correct order.'}</p></div>
+      <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>
+      ${state.game === 'quiz' ? '' : `<div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>`}
       <div class="game-controls">${attempt.complete ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="restartActivityBtn">Restart</button></div>
     </section>`
   }
 
   function renderMissionSlide(exp: Experiment) {
-    return `<section class="dashboard-card mission-slide">
-      <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
-      <div class="mission-row"><div class="mission-art">
-        <div class="mission-visual-heading"><span class="eyebrow">MISSION VISUAL</span><span class="mission-visual-number">${String(exp.no).padStart(3, '0')}</span></div>
-        <div class="mission-visual-stage">${simulationHtml(exp)}</div>
-        <div class="mission-visual-flow" aria-label="Program flow"><span>START</span><i></i><span>RUN</span><i></i><span>RESULT</span></div>
-      </div><div class="mission-copy"><span class="eyebrow">MISSION · ${exp.mission.toUpperCase()}</span><p>${exp.description}</p></div></div>
-      <div class="mission-data">
-        <article class="mission-data-card"><strong>Sample input</strong><pre>${escapeHtml(exp.inputs.join('\n') || 'No input required')}</pre></article>
-        <article class="mission-data-card"><strong>Expected output</strong><pre>${escapeHtml(exp.result)}</pre></article>
+    return renderLineByLineIntroduction(exp)
+  }
+
+  function lineExplanation(exp: Experiment, line: string): { explanation: string; visual: string } {
+    const trimmed = line.trim()
+    const lower = trimmed.toLowerCase()
+    const inputText = exp.inputs.join(', ') || 'sample value'
+    const outputText = exp.result.replace(/\n/g, ' ')
+
+    if (/^#include|^import\b|^using\b/.test(trimmed) || lower.startsWith('package ')) {
+      return {
+        explanation: 'Adds the library or package this program needs.',
+        visual: '<span class="intro-visual-pill">Library</span><span class="intro-visual-arrow">→</span><span class="intro-visual-pill">Program</span>',
+      }
+    }
+    if (/^(int\s+)?main\s*\(/.test(trimmed) || /^public\s+static\s+void\s+main/.test(trimmed)) {
+      return {
+        explanation: 'This is the starting point where program execution begins.',
+        visual: '<span class="intro-visual-start">START</span><span class="intro-visual-arrow">→</span><span class="intro-visual-pill">Program</span>',
+      }
+    }
+    if (/\b(input|cin|scanf|nextInt|next)\b/.test(lower)) {
+      return {
+        explanation: 'Receives a value from the user and stores it for the program to use.',
+        visual: `<span class="intro-visual-input">User: ${escapeHtml(inputText)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">variable</span>`,
+      }
+    }
+    if (/\b(print|puts|printf|cout|println)\b/.test(lower)) {
+      return {
+        explanation: 'Displays the result or message on the console.',
+        visual: `<span class="intro-visual-memory">result</span><span class="intro-visual-arrow">→</span><span class="intro-visual-console">Console: ${escapeHtml(outputText)}</span>`,
+      }
+    }
+    if (/(^|\W)(if|else\s+if)\b/.test(lower)) {
+      return {
+        explanation: 'Checks a condition and decides which statement should run.',
+        visual: '<span class="intro-visual-condition">Condition?</span><span class="intro-visual-arrow">→</span><span class="intro-visual-yes">Yes</span><span class="intro-visual-no">/ No</span>',
+      }
+    }
+    if (/(^|\W)(while|for)\b/.test(lower)) {
+      return {
+        explanation: 'Repeats a set of statements while the loop condition continues.',
+        visual: '<span class="intro-visual-memory">Iteration 1</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">Iteration 2</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">Iteration 3</span>',
+      }
+    }
+    if (/(\[[0-9]+\]|\barray\b|\blist\b)/.test(lower)) {
+      return {
+        explanation: 'Stores related values in an array and accesses each value by its index.',
+        visual: '<span class="intro-visual-memory">[0]<small>value</small></span><span class="intro-visual-memory">[1]<small>value</small></span><span class="intro-visual-memory">[2]<small>value</small></span>',
+      }
+    }
+    if (/\*\s*[A-Za-z_]|&[A-Za-z_]\w*/.test(trimmed)) {
+      return {
+        explanation: 'Works with a memory address or reads the value stored at that address.',
+        visual: '<span class="intro-visual-memory">Address 0x100<small>value</small></span><span class="intro-visual-arrow">↔</span><span class="intro-visual-pill">Pointer</span>',
+      }
+    }
+    if (/^[A-Za-z_]\w*\s*\([^;]*\);?$/.test(trimmed)) {
+      return {
+        explanation: 'Calls a function and may pass values to it for processing.',
+        visual: '<span class="intro-visual-pill">Call function</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">result</span>',
+      }
+    }
+    if (/[\+\-*\/%]=?|=/.test(trimmed) && !/==|<=|>=|!=/.test(trimmed)) {
+      const match = trimmed.match(/([A-Za-z_]\w*)\s*(?:=)\s*(.+?);?$/)
+      if (match) {
+        const variable = match[1]
+        const expression = match[2].replace(/[;]/g, '').trim()
+        const arithmetic = expression.match(/^(\d+|\w+)\s*([+\-*\/%])\s*(\d+|\w+)/)
+        if (arithmetic) {
+          const left = arithmetic[1]
+          const operator = arithmetic[2]
+          const right = arithmetic[3]
+          let result = `${left} ${operator} ${right}`
+          if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
+            const leftNumber = Number(left)
+            const rightNumber = Number(right)
+            if (operator === '+') result = String(leftNumber + rightNumber)
+            else if (operator === '-') result = String(leftNumber - rightNumber)
+            else if (operator === '*') result = String(leftNumber * rightNumber)
+            else if (operator === '/') result = String(leftNumber / rightNumber)
+            else if (operator === '%') result = String(leftNumber % rightNumber)
+          } else {
+            const leftValue = exp.inputs[0]
+            const rightValue = exp.inputs[1] || exp.inputs[0]
+            if (leftValue !== undefined) {
+              const leftNumber = Number(leftValue)
+              const rightNumber = Number(rightValue)
+              if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) {
+                let calculated: number
+                if (operator === '+') calculated = leftNumber + rightNumber
+                else if (operator === '-') calculated = leftNumber - rightNumber
+                else if (operator === '*') calculated = leftNumber * rightNumber
+                else if (operator === '/') calculated = leftNumber / rightNumber
+                else calculated = leftNumber % rightNumber
+                result = String(calculated)
+              }
+            }
+          }
+          return {
+            explanation: `Calculates ${expression} and stores the value in ${variable}.`,
+            visual: `<span class="intro-visual-calculation">${escapeHtml(expression)} → ${escapeHtml(result)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">${escapeHtml(variable)}</span>`,
+          }
+        }
+        return {
+          explanation: `Stores the value from ${expression} inside the ${variable} variable.`,
+          visual: `<span class="intro-visual-value">${escapeHtml(expression)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">${escapeHtml(variable)}</span>`,
+        }
+      }
+    }
+    if (/int|float|double|char|string|bool|var|let|const/.test(lower)) {
+      const match = trimmed.match(/\b([A-Za-z_]\w*)\b\s*(?:=|[;,])/)
+      const variable = match?.[1] || 'variable'
+      return {
+        explanation: `Creates a ${variable} variable and allocates space to store its value.`,
+        visual: `<span class="intro-visual-memory">${escapeHtml(variable)}<small>empty</small></span><span class="intro-visual-caption">memory box</span>`,
+      }
+    }
+    if (/return\b/.test(lower)) {
+      return {
+        explanation: 'Returns the function result and exits the current function.',
+        visual: '<span class="intro-visual-pill">function result</span><span class="intro-visual-arrow">←</span><span class="intro-visual-memory">return</span>',
+      }
+    }
+    if (/^\}|^\{/.test(trimmed)) {
+      return {
+        explanation: 'Marks the opening or closing boundary of a code block.',
+        visual: '<span class="intro-visual-caption">Code block boundary</span>',
+      }
+    }
+    return {
+      explanation: 'This statement performs one step of the program in the correct sequence.',
+      visual: '',
+    }
+  }
+
+  function renderLineByLineIntroduction(exp: Experiment) {
+    const key = `${state.language}-${exp.no}`
+    if (state.introLineKey !== key) {
+      state.introLineKey = key
+      state.introLine = 0
+    }
+    const sourceLines = exp.programs[state.language]
+      .split('\n')
+      .map((text, index) => ({ text, number: index + 1 }))
+      .filter(line => line.text.trim().length > 0)
+    state.introLine = Math.max(0, Math.min(state.introLine, sourceLines.length - 1))
+    const selected = sourceLines[state.introLine]
+    const detail = lineExplanation(exp, selected.text)
+    const isFinal = state.introLine === sourceLines.length - 1
+
+    return `<section class="dashboard-card mission-slide intro-line-simulator">
+      <div class="experiment-meta intro-experiment-meta">
+        <span>${String(exp.no).padStart(3,'0')}</span>
+        <div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div>
       </div>
-      <div class="mission-start"><span>Complete the four activities in order, or use the slide navigation to explore them.</span></div>
+      <div class="intro-code-list" aria-label="Source code lines">
+        ${sourceLines.map((line, index) => `<button type="button"
+          class="intro-code-line ${index === state.introLine ? 'selected' : ''}"
+          data-intro-code="${index}"
+          aria-label="Line ${line.number}"
+          aria-pressed="${index === state.introLine ? 'true' : 'false'}">
+          <span class="intro-line-number">${line.number}</span>
+          <pre>${highlightSource(line.text)}</pre>
+        </button>`).join('')}
+      </div>
+      <article class="intro-explanation-box" aria-live="polite">
+        <div class="intro-explanation-heading">
+          <strong>Line ${selected.number}</strong>
+          <span>Line ${state.introLine + 1} of ${sourceLines.length}</span>
+        </div>
+        <div class="intro-code-line selected intro-selected-code" aria-hidden="true">
+          <span class="intro-line-number">${selected.number}</span>
+          <pre>${highlightSource(selected.text)}</pre>
+        </div>
+        <div class="intro-explanation-copy"><span>Explanation</span><p>${detail.explanation}</p></div>
+        <div class="intro-line-progress" aria-label="Line progress"><span style="width:${((state.introLine + 1) / sourceLines.length) * 100}%"></span></div>
+        <div class="intro-line-navigation">
+          <button type="button" class="secondary" id="prevIntroLine" ${state.introLine === 0 ? 'disabled' : ''}>Previous Line</button>
+          <button type="button" class="primary" id="nextIntroLine">${isFinal ? 'Continue' : 'Next Line'}</button>
+        </div>
+      </article>
     </section>`
   }
 
   function renderReferenceCode(exp: Experiment) {
+    if (state.slide === 1) return ''
     return `<details class="slide-reference-code"><summary>Reference Code · ${state.language}</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>`
   }
 
@@ -725,7 +1141,6 @@ const flowchartData: FlowchartDefinition[] = [
         <div class="slide-main-heading"><div><span class="eyebrow">EXPERIMENT ${String(exp.no).padStart(3, '0')} · SLIDE ${state.slide} OF ${slideSteps.length}</span><h2>${step.title}</h2></div>
           <div class="slide-progress-dots" aria-label="Slide ${state.slide} of ${slideSteps.length}">${slideSteps.map((_, index) => `<span class="${index + 1 === state.slide ? 'active' : index + 1 < state.slide ? 'visited' : ''}"></span>`).join('')}</div>
         </div>
-        <div class="slide-swipe-handle" data-swipe-handle aria-label="Swipe up or down here to change slides"><span></span><small>Swipe up or down to change slides</small></div>
         <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
         ${renderReferenceCode(exp)}
         <div class="slide-navigation"><button class="secondary" id="prevSlide" ${state.slide === 1 ? 'disabled' : ''}>Previous Slide</button><span>Slide ${state.slide} of ${slideSteps.length}</span><button class="primary" id="nextSlide" ${state.slide === slideSteps.length ? 'disabled' : ''}>${state.slide === 1 ? 'Start Algorithm' : 'Next Slide'}</button></div>
@@ -751,6 +1166,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (state.nav === 'home') page = renderHome()
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
+    else if (state.nav === 'battle') page = renderBattle()
     else page = renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
@@ -783,6 +1199,27 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelector('#startBattleBtn')?.addEventListener('click', () => {
+      startBattle()
+      render()
+    })
+    document.querySelector('#battleAgainBtn')?.addEventListener('click', () => {
+      stopBattleTimers()
+      state.battle.active = false
+      state.battle.complete = false
+      render()
+    })
+    document.querySelector('#exitBattleBtn')?.addEventListener('click', () => {
+      stopBattleTimers()
+      state.battle.active = false
+      state.battle.timerRunning = false
+      state.battle.complete = false
+      render()
+    })
+    document.querySelector('#nextBattleStepBtn')?.addEventListener('click', () => {
+      stopBattleTimers()
+      advanceBattleRound()
+    })
     document.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => {
       state.view = (el as HTMLElement).dataset.view as 'website' | 'mobile'
       state.mobilePickerOpen = false
@@ -806,16 +1243,13 @@ const flowchartData: FlowchartDefinition[] = [
         render()
       }
     })
-    document.querySelectorAll('[data-mobile-language]').forEach(el => el.addEventListener('click', () => {
-      state.language = (el as HTMLElement).dataset.mobileLanguage as Language
-      state.mobilePickerOpen = false
-      render()
-    }))
     document.querySelectorAll('[data-mobile-experiment]').forEach(el => el.addEventListener('click', () => {
       state.experiment = Number((el as HTMLElement).dataset.mobileExperiment)
       state.game = 'algorithm'
       state.slide = 1
       state.attempts = {}
+      state.introLine = 0
+      state.introLineKey = ''
       state.mobilePickerOpen = false
       render()
     }))
@@ -824,7 +1258,9 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     }))
     document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => {
-      state.nav = (el as HTMLElement).dataset.nav!
+      const nextNav = (el as HTMLElement).dataset.nav!
+      if (nextNav !== 'battle' && state.battle.active) stopBattleTimers()
+      state.nav = nextNav
       render()
     }))
     document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
@@ -832,6 +1268,8 @@ const flowchartData: FlowchartDefinition[] = [
       state.nav = 'games'
       state.slide = 1
       state.game = 'algorithm'
+      state.introLine = 0
+      state.introLineKey = ''
       render()
     }))
     document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
@@ -849,6 +1287,8 @@ const flowchartData: FlowchartDefinition[] = [
 
     document.querySelector('#slideLanguageSelect')?.addEventListener('change', (e) => {
       state.language = (e.target as HTMLSelectElement).value as Language
+      state.introLine = 0
+      state.introLineKey = ''
       render()
     })
     document.querySelectorAll<HTMLSelectElement>('[data-appearance]').forEach(select => select.addEventListener('change', () => {
@@ -866,6 +1306,8 @@ const flowchartData: FlowchartDefinition[] = [
       state.game = 'algorithm'
       state.slide = 1
       state.attempts = {}
+      state.introLine = 0
+      state.introLineKey = ''
       render()
     })
     document.querySelector('#difficultySelect')?.addEventListener('change', (e) => {
@@ -993,8 +1435,7 @@ const flowchartData: FlowchartDefinition[] = [
       if (state.game === 'flowchart') hint = `Next operation: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all operations are placed'}`
       if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm.filter(isPlayableText)[attempt.answer.length]}`
       if (state.game === 'quiz') {
-        const q = makeQuiz(exp.no - 1, state.language)[attempt.quizIndex]
-        hint = `Consider the explanation: ${q.explanation}`
+        return
       }
       const feedback = document.querySelector('#gameFeedback')
       if (feedback) feedback.textContent = `Hint: ${hint}`
@@ -1002,11 +1443,34 @@ const flowchartData: FlowchartDefinition[] = [
 
     document.querySelector('#prevSlide')?.addEventListener('click', () => goToSlide(state.slide - 1))
     document.querySelector('#nextSlide')?.addEventListener('click', () => goToSlide(state.slide + 1))
+    document.querySelectorAll('[data-intro-code]').forEach(el => el.addEventListener('click', () => {
+      state.introLine = Number((el as HTMLElement).dataset.introCode)
+      render()
+    }))
+    document.querySelector('#prevIntroLine')?.addEventListener('click', () => {
+      state.introLine = Math.max(0, state.introLine - 1)
+      render()
+    })
+    document.querySelector('#nextIntroLine')?.addEventListener('click', () => {
+      const exp = experiments[state.experiment - 1]
+      const sourceLines = exp.programs[state.language].split('\n').filter(line => line.trim().length > 0)
+      if (state.introLine >= sourceLines.length - 1) {
+        goToSlide(Math.min(slideSteps.length, state.slide + 1))
+      } else {
+        state.introLine++
+        render()
+      }
+    })
+    requestAnimationFrame(() => {
+      document.querySelector('[data-intro-code].selected')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
     document.querySelector('#prevExp')?.addEventListener('click', () => {
       if (state.experiment > 1) {
         state.experiment--
         state.slide = 1
         state.game = 'algorithm'
+        state.introLine = 0
+        state.introLineKey = ''
         render()
       }
     })
@@ -1015,29 +1479,11 @@ const flowchartData: FlowchartDefinition[] = [
         state.experiment++
         state.slide = 1
         state.game = 'algorithm'
+        state.introLine = 0
+        state.introLineKey = ''
         render()
       }
     })
-    const swipeHandle = document.querySelector<HTMLElement>('[data-swipe-handle]')
-    let touchStartX: number | undefined
-    let touchStartY: number | undefined
-    swipeHandle?.addEventListener('touchstart', event => {
-      touchStartX = event.changedTouches[0]?.clientX
-      touchStartY = event.changedTouches[0]?.clientY
-    }, { passive: true })
-    swipeHandle?.addEventListener('touchend', event => {
-      const touchEndX = event.changedTouches[0]?.clientX
-      const touchEndY = event.changedTouches[0]?.clientY
-      if (touchStartX === undefined || touchStartY === undefined || touchEndX === undefined || touchEndY === undefined) return
-      const distanceY = touchStartY - touchEndY
-      const distanceX = touchStartX - touchEndX
-      const isMobile = state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches
-      if (isMobile && Math.abs(distanceY) >= 55 && Math.abs(distanceY) > Math.abs(distanceX) * 1.25) {
-        goToSlide(state.slide + (distanceY > 0 ? 1 : -1))
-      }
-      touchStartX = undefined
-      touchStartY = undefined
-    }, { passive: true })
     document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
 
     document.querySelector('#saveProfile')?.addEventListener('click', () => {
@@ -1065,6 +1511,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function placeBlock(id: string) {
     if (state.game === 'quiz') return
+    if (state.nav === 'battle' && state.battle.battleTurn !== 'player') return
     const attempt = ensureAttempt()
     const exp = experiments[state.experiment - 1]
     const limit = progress.mistakes[state.language][state.game]
@@ -1090,6 +1537,14 @@ const flowchartData: FlowchartDefinition[] = [
       item.placed = true
       attempt.available = attempt.available.filter((x: any) => x.id !== id)
       attempt.answer.push(item)
+      if (state.nav === 'battle') {
+        state.battle.sharedMoves.push({ owner: 'P', text: item.text })
+        state.battle.battleTurn = 'computer'
+        const playerProgress = Math.round(attempt.answer.length / base.length * 100)
+        attempt.playerProgress = playerProgress
+        if (state.battle.sharedMoves.length >= base.length) resolveBattleSequence()
+        else scheduleComputerMove()
+      }
       if (attempt.answer.length === base.length) {
         if (state.game === 'code') {
           const reconstructed = attempt.answer.map((block: any) => block.source || '').join('')
@@ -1119,9 +1574,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (attempt.complete) return
     const quiz = makeQuiz(state.experiment - 1, state.language)
     const q = quiz[attempt.quizIndex]
-    const feedback = document.querySelector('#quizFeedback')
     if (answer === q.answer) {
-      if (feedback) { feedback.className = 'feedback success'; feedback.textContent = `Correct. ${q.explanation}` }
       const btn = document.querySelector(`[data-answer="${answer}"]`) as HTMLElement
       if (btn) btn.classList.add('correct')
       setTimeout(() => {
@@ -1135,7 +1588,6 @@ const flowchartData: FlowchartDefinition[] = [
       }, 650)
     } else {
       attempt.mistakes++
-      if (feedback) { feedback.className = 'feedback error'; feedback.textContent = `Incorrect. ${q.explanation}` }
       const btn = document.querySelector(`[data-answer="${answer}"]`) as HTMLElement
       if (btn) btn.classList.add('incorrect')
       save()
