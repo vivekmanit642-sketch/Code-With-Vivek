@@ -895,7 +895,7 @@ const flowchartData: FlowchartDefinition[] = [
     return `<section class="code-playground" aria-labelledby="codePlaygroundTitle">
       <div class="code-playground-heading"><div><span class="eyebrow">CODE CHALLENGE COMPLETE</span><h3 id="codePlaygroundTitle">Edit and run your program</h3></div><span class="code-playground-badge">✓ Completed</span></div>
       <div class="code-playground-fields ${hasProgramInput ? '' : 'single-field'}">
-        <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(10, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
+        <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(1, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
         ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(3, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(exp.inputs.join('\n'))}</textarea></label>` : ''}
       </div>
       <div class="code-playground-actions"><button type="button" class="primary" id="runCodeBtn">Run Code</button><button type="button" class="secondary" id="resetCodeBtn">Reset to original</button></div>
@@ -1340,10 +1340,25 @@ const flowchartData: FlowchartDefinition[] = [
 
     const attempt = ensureAttempt()
     const codeEditor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
-    codeEditor?.addEventListener('input', () => { attempt.editedSource = codeEditor.value })
+    const resizeCodeEditor = () => {
+      if (!codeEditor) return
+      codeEditor.rows = Math.min(20, Math.max(1, codeEditor.value.split('\n').length))
+      codeEditor.style.height = 'auto'
+      codeEditor.style.height = `${Math.min(codeEditor.scrollHeight, Math.max(160, window.innerHeight * 0.6))}px`
+    }
+    if (codeEditor) {
+      resizeCodeEditor()
+      codeEditor.addEventListener('input', () => {
+        attempt.editedSource = codeEditor.value
+        resizeCodeEditor()
+      })
+    }
     document.querySelector<HTMLButtonElement>('#resetCodeBtn')?.addEventListener('click', () => {
       const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
-      if (editor) editor.value = experiments[state.experiment - 1].programs[state.language]
+      if (editor) {
+        editor.value = experiments[state.experiment - 1].programs[state.language]
+        resizeCodeEditor()
+      }
       attempt.editedSource = undefined
       const status = document.querySelector<HTMLElement>('#codeRunStatus')
       if (status) {
