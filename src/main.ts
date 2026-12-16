@@ -877,8 +877,9 @@ const flowchartData: FlowchartDefinition[] = [
     const availableBlocks = completed
       ? '<div class="empty-note">All blocks placed</div>'
       : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'
-    return `<div class="workspace code-workspace"><div class="workspace-col"><div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div></div>
-      <div class="block-list">${availableBlocks}</div></div>
+    return `<div class="workspace code-workspace"><div class="workspace-col">
+      ${completed ? '' : '<div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div></div>'}
+      ${completed ? availableBlocks : `<div class="block-list">${availableBlocks}</div>`}</div>
       <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
         const item = arranged[i]
