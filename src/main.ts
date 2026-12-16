@@ -494,6 +494,9 @@ const flowchartData: FlowchartDefinition[] = [
           state.battle.sharedMoves.push({ owner: 'C', text: base[state.battle.sharedMoves.length] })
         }
         resolveBattleSequence()
+        stopBattleTimers()
+        render()
+        return
       }
       const timer = document.querySelector('#battleTimer')
       if (timer) {
@@ -514,7 +517,12 @@ const flowchartData: FlowchartDefinition[] = [
       const base = getBattleBase(exp)
       const computerIndex = state.battle.sharedMoves.length
       const nextText = base[computerIndex]
-      if (!nextText) return
+      if (!nextText) {
+        resolveBattleSequence()
+        stopBattleTimers()
+        render()
+        return
+      }
       state.battle.sharedMoves.push({ owner: 'C', text: nextText })
       attempt.available = attempt.available.filter((item: any) => item.id !== `${key()}-${computerIndex}`)
       state.battle.computerPlaced++
@@ -558,6 +566,8 @@ const flowchartData: FlowchartDefinition[] = [
     state.game = battleGames[state.battle.stage]
     state.battle.computerProgress = 0
     state.battle.computerPlaced = 0
+    state.battle.battleTurn = 'player'
+    state.battle.sharedMoves = []
     state.battle.roundResolved = false
     state.battle.stepComplete = false
     state.battle.stepWinner = ''
@@ -630,10 +640,16 @@ const flowchartData: FlowchartDefinition[] = [
     const exp = experiments[state.experiment - 1]
     const attempt = ensureAttempt()
     const base = getBattleBase(exp)
+    if (!state.battle.stepComplete && base.length > 0 && state.battle.sharedMoves.length >= base.length) {
+      resolveBattleSequence()
+      stopBattleTimers()
+    }
     const playerProgress = attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const gameLabel = tabs.find(tab => tab.id === state.game)?.label || 'Algorithm'
     const computerProgress = state.battle.computerProgress
-    const turnLabel = state.battle.battleTurn === 'player' ? 'Your turn — place one block' : 'Computer turn'
+    const turnLabel = state.battle.stepComplete
+      ? 'Step complete'
+      : state.battle.battleTurn === 'player' ? 'Your turn — place one block' : 'Computer turn'
     const sharedSlots = base.map((text, i) => {
       const move = state.battle.sharedMoves[i]
       return `<div class="battle-shared-slot ${move ? 'filled' : ''}"><span class="battle-slot-number">${i + 1}</span>${move ? `<strong>${escapeHtml(move.text)}</strong><b class="${move.owner === 'P' ? 'owner-player' : 'owner-computer'}">${move.owner}</b>` : '<span class="battle-slot-empty">Waiting</span>'}</div>`
@@ -832,7 +848,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderBattleAvailableBlocks(attempt: any) {
-    const disabled = attempt.complete || state.battle.battleTurn !== 'player'
+    const disabled = attempt.complete || state.battle.stepComplete || state.battle.battleTurn !== 'player'
     return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
       const label = state.game === 'flowchart' ? item.node?.label : item.text
       return `<button type="button" class="battle-block" data-block="${item.id}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(label)}</span></button>`
