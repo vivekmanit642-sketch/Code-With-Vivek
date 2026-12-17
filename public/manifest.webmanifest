@@ -1,7 +1,7 @@
 {
   "name": "Code with Vivek",
   "short_name": "Code with Vivek",
-  "description": "Complete interactive web development academy with HTML, CSS and JavaScript lessons.",
+  "description": "Learn, play and code with 160 interactive programming games.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
