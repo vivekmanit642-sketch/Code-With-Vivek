@@ -1,1644 +1,430 @@
 import './style.css'
-import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
+import { levels, webTasks, type WebTask } from './webAcademy'
 
-type Language = ProgramLanguage
-type ColorTheme = 'Dark' | 'Light' | 'High Contrast' | 'Green' | 'Yellow' | 'Red' | 'Purple' | 'Pink'
-type LayoutDensity = 'Comfortable' | 'Compact'
-type GameId = 'algorithm' | 'flowchart' | 'code' | 'quiz'
-type FlowchartNodeType = 'terminator' | 'inputOutput' | 'process' | 'decision' | 'predefinedProcess' | 'connector'
-type FlowchartNode = {
-  id: string
-  label: string
-  type: FlowchartNodeType
-  row?: number
-  column?: number
-}
-type FlowchartEdge = { from: string; to: string; label?: string }
-type FlowchartDefinition = { nodes: FlowchartNode[]; edges: FlowchartEdge[] }
+type Theme = 'classic' | 'dark' | 'glass' | 'game'
+type Tab = 'Learn' | 'Visual' | 'Experiment' | 'Challenge' | 'Quiz'
 
-type Quiz = { question: string; options: string[]; answer: number; explanation: string }
-type Experiment = {
-  no: number
-  title: string
-  mission: string
-  description: string
-  inputs: string[]
-  result: string
-  algorithm: string[]
-  flowchart: FlowchartDefinition
-  programs: Record<Language, string>
-  quiz: Quiz[]
+type ChallengeState = {
+  accepted: string[]
+  lives: number
+  mistakes: number
+  score: number
+  completed: boolean
+  editedCode: string
+  redId?: string
 }
 
-type Progress = {
-  completed: Record<string, Record<number, Partial<Record<GameId, boolean>>>>
-  xp: Record<string, number>
-  difficulty: Record<string, Record<GameId, 'Easy' | 'Medium' | 'Hard'>>
-  mistakes: Record<string, Record<GameId, number>>
-  profile: { name: string; enrollment: string; institution: string }
-}
-type Judge0Result = {
-  status?: { description?: string }
-  stdout?: string | null
-  stderr?: string | null
-  compile_output?: string | null
-  message?: string | null
-  time?: string | null
+const app = document.querySelector<HTMLDivElement>('#app')!
+
+const themeNames: Record<Theme, string> = {
+  classic: 'Classic Blue',
+  dark: 'Developer Dark',
+  glass: 'Modern Glass',
+  game: 'Gamified Academy',
 }
 
-const languages: Language[] = ['C', 'C++', 'Python', 'Java']
-const colorThemes: ColorTheme[] = ['Dark', 'Light', 'High Contrast', 'Green', 'Yellow', 'Red', 'Purple', 'Pink']
-const layoutDensities: LayoutDensity[] = ['Comfortable', 'Compact']
-const judge0LanguageIds: Record<Language, number> = { C: 103, 'C++': 105, Python: 109, Java: 91 }
+const load = <T>(key: string, fallback: T): T => {
+  try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback } catch { return fallback }
+}
+const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
 
-function savedColorTheme(): ColorTheme {
-  const savedTheme = localStorage.getItem('codeWithVivekTheme')
-  const renamedThemes: Record<string, ColorTheme> = {
-    'Green & White': 'Green',
-    'Yellow & Black': 'Yellow',
-    'Red & White': 'Red',
-    'Red & Black': 'Red',
-  }
-  const migratedTheme = savedTheme ? renamedThemes[savedTheme] || savedTheme : 'Dark'
-  if (savedTheme && migratedTheme !== savedTheme) localStorage.setItem('codeWithVivekTheme', migratedTheme)
-  return colorThemes.includes(migratedTheme as ColorTheme) ? migratedTheme as ColorTheme : 'Dark'
+const state = {
+  levelId: load('wa-level', 1),
+  chapterId: load('wa-chapter', 1),
+  taskId: load('wa-task', '1-1-1'),
+  tab: load<Tab>('wa-tab', 'Learn'),
+  theme: (localStorage.getItem('wa-theme') as Theme) || 'classic',
+  line: 0,
+  challenge: load<Record<string, ChallengeState>>('wa-challenges', {}),
+  quiz: load<Record<string, { answers: number[]; completed: boolean }>>('wa-quizzes', {}),
+  experimentValues: load<Record<string, Record<string, string>>>('wa-experiment-values', {}),
 }
 
-const tabs: { id: GameId; label: string }[] = [
-  { id: 'algorithm', label: 'Algorithm' },
-  { id: 'flowchart', label: 'Flowchart' },
-  { id: 'code', label: 'Code' },
-  { id: 'quiz', label: 'Quiz' },
-]
-const slideSteps: { title: string; game?: GameId }[] = [
-  { title: 'Mission Introduction' },
-  { title: 'Arrange Algorithm', game: 'algorithm' },
-  { title: 'Build Flowchart', game: 'flowchart' },
-  { title: 'Arrange Complete Code', game: 'code' },
-  { title: 'Quiz', game: 'quiz' },
-]
+function getTask(): WebTask {
+  return webTasks.find(task => task.id === state.taskId) || webTasks[0]
+}
 
-const algorithms = [
-  ['Start.', 'Display Hello World.', 'End.'],
-  ['Start.', 'Display name Rahul.', 'Display age 18.', 'Display city Vadodara.', 'End.'],
-  ['Start.', 'Read name.', 'Display the name.', 'End.'],
-  ['Start.', 'Read an integer.', 'Display the integer.', 'End.'],
-  ['Start.', 'Read two numbers.', 'Calculate sum.', 'Display result.', 'End.'],
-  ['Start.', 'Read balance and purchase amount.', 'Calculate remaining = balance - purchase.', 'Display remaining balance.', 'End.'],
-  ['Start.', 'Read boxes and items per box.', 'Multiply the values.', 'Display total items.', 'End.'],
-  ['Start.', 'Read slices and recipients.', 'Divide the values.', 'Display quotient.', 'End.'],
-  ['Start.', 'Read candies and recipients.', 'Divide to find remainder.', 'Display remainder.', 'End.'],
-  ['Start.', 'Read two integers.', 'Calculate sum.', 'Calculate difference.', 'Calculate product.', 'Calculate integer quotient.', 'Calculate remainder.', 'Display all results.', 'End.'],
-]
-
-const sequentialFlowchart = (...nodes: FlowchartNode[]): FlowchartDefinition => ({
-  nodes,
-  edges: nodes.slice(0, -1).map((node, i) => ({ from: node.id, to: nodes[i + 1].id })),
-})
-
-const flowchartData: FlowchartDefinition[] = [
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'display', label: 'Print Hello World', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'name', label: 'Print Name: Rahul', type: 'inputOutput' },
-    { id: 'age', label: 'Print Age: 18', type: 'inputOutput' },
-    { id: 'city', label: 'Print City: Vadodara', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-name', label: 'Read Name', type: 'inputOutput' },
-    { id: 'display-name', label: 'Print Name', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-number', label: 'Read Integer', type: 'inputOutput' },
-    { id: 'display-number', label: 'Print Integer', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read A, B', type: 'inputOutput' },
-    { id: 'calculate-sum', label: 'Sum = A + B', type: 'process' },
-    { id: 'display-sum', label: 'Print Sum', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read Balance, Purchase', type: 'inputOutput' },
-    { id: 'calculate-balance', label: 'Remaining = Balance - Purchase', type: 'process' },
-    { id: 'display-balance', label: 'Print Remaining', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read Boxes, Items per Box', type: 'inputOutput' },
-    { id: 'calculate-total', label: 'Total = Boxes × Items', type: 'process' },
-    { id: 'display-total', label: 'Print Total Items', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read Slices, Recipients', type: 'inputOutput' },
-    { id: 'calculate-quotient', label: 'Quotient = Slices / Recipients', type: 'process' },
-    { id: 'display-quotient', label: 'Print Quotient', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read Candies, Recipients', type: 'inputOutput' },
-    { id: 'calculate-remainder', label: 'Remainder = Candies % Recipients', type: 'process' },
-    { id: 'display-remainder', label: 'Print Remainder', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-  sequentialFlowchart(
-    { id: 'start', label: 'Start', type: 'terminator' },
-    { id: 'input-values', label: 'Read A, B', type: 'inputOutput' },
-    { id: 'sum', label: 'Sum = A + B', type: 'process' },
-    { id: 'difference', label: 'Difference = A - B', type: 'process' },
-    { id: 'product', label: 'Product = A × B', type: 'process' },
-    { id: 'quotient', label: 'Quotient = A / B', type: 'process' },
-    { id: 'remainder', label: 'Remainder = A % B', type: 'process' },
-    { id: 'display-results', label: 'Print All Results', type: 'inputOutput' },
-    { id: 'end', label: 'End', type: 'terminator' },
-  ),
-]
-
-  function makeFlowchart(i: number): FlowchartDefinition {
-    const definition = experiments[i].flowchart
-    const nodes = definition.nodes.filter(node => isPlayableText(node.label))
-    const nodeIds = new Set(nodes.map(node => node.id))
-    return {
-      nodes,
-      edges: definition.edges.filter(edge => nodeIds.has(edge.from) && nodeIds.has(edge.to)),
-    }
+function ensureChallenge(task: WebTask): ChallengeState {
+  if (!state.challenge[task.id]) {
+    state.challenge[task.id] = { accepted: [], lives: 5, mistakes: 0, score: 0, completed: false, editedCode: task.source }
   }
+  return state.challenge[task.id]
+}
 
-  function makeQuiz(i: number, language: Language): Quiz[] {
-    const experiment = experiments[i]
-    const quizzes: Quiz[][] = [
-      [
-        { question: 'What exact text is printed by this Hello World program?', options: ['Hello World', 'World Hello', 'Hello', 'Goodbye'], answer: 0, explanation: 'The output statement prints Hello World exactly.' },
-        { question: 'Which operation is the main task in this program?', options: ['Display output', 'Read two numbers', 'Calculate division', 'Sort a list'], answer: 0, explanation: 'Hello World only displays text and does not require input or calculation.' },
-        { question: 'What happens when the print statement is removed?', options: ['Nothing is displayed', 'Rahul is displayed', 'The program asks for input', 'A number is calculated'], answer: 0, explanation: 'Without the output statement, the program produces no output.' },
-      ],
-      [
-        { question: 'How many lines are printed by this personal details program?', options: ['3', '1', '4', '2'], answer: 0, explanation: 'The program prints name, age and city on three lines.' },
-        { question: 'Which value belongs to the age field?', options: ['18', 'Rahul', 'Vadodara', 'None'], answer: 0, explanation: 'The sample details define 18 as the age.' },
-        { question: 'What is the first line of the identity card output?', options: ['Rahul', '18', 'Vadodara', 'ID CARD'], answer: 0, explanation: 'Rahul is printed as the first detail.' },
-      ],
-      [
-        { question: 'What value is read and printed back by this program?', options: ['Rahul', '42', '18', 'Vadodara'], answer: 0, explanation: 'The program stores Rahul as the entered name and prints it.' },
-        { question: 'Which input operation reads the name?', options: ['Input statement', 'Output statement', 'Header', 'Comment'], answer: 0, explanation: 'The input statement receives the name before it is printed.' },
-        { question: 'What happens if the name input is Vivek?', options: ['Vivek is printed', 'Rahul is printed', 'No output appears', 'A number is printed'], answer: 0, explanation: 'The program prints the name entered by the user.' },
-      ],
-      [
-        { question: 'If 42 is entered, what does this program display?', options: ['42', '24', '0', 'Nothing'], answer: 0, explanation: 'The integer entered is stored and then printed unchanged.' },
-        { question: 'Which data type is used for the entered integer?', options: ['Integer', 'String', 'Boolean', 'Character'], answer: 0, explanation: 'The program reads and stores the value as an integer.' },
-        { question: 'What is the purpose of the input statement here?', options: ['Receive a number', 'Print the heading', 'Calculate the sum', 'End the program'], answer: 0, explanation: 'The input statement receives the integer from the user.' },
-      ],
-      [
-        { question: 'If the inputs are 12 and 8, what is their sum?', options: ['20', '4', '96', '12'], answer: 0, explanation: '12 plus 8 equals 20.' },
-        { question: 'Which arithmetic operation is used?', options: ['Addition', 'Subtraction', 'Multiplication', 'Division'], answer: 0, explanation: 'The program adds the two entered numbers.' },
-        { question: 'Which variable should contain the final sum?', options: ['sum', 'difference', 'remainder', 'input'], answer: 0, explanation: 'The sum variable stores a plus b.' },
-      ],
-      [
-        { question: 'If balance is 500 and purchase is 125, what remains?', options: ['375', '625', '125', '500'], answer: 0, explanation: '500 minus 125 equals 375.' },
-        { question: 'Which formula is used in this program?', options: ['Balance - Purchase', 'Balance + Purchase', 'Balance × Purchase', 'Balance / Purchase'], answer: 0, explanation: 'The remaining amount is balance minus purchase.' },
-        { question: 'What should be printed after a 125 purchase from 500?', options: ['375', '125', '500', '625'], answer: 0, explanation: 'Subtracting 125 from 500 leaves 375.' },
-      ],
-      [
-        { question: 'If 6 boxes contain 8 items each, what is the total?', options: ['48', '14', '40', '6'], answer: 0, explanation: 'Multiplication gives 6 × 8 = 48.' },
-        { question: 'Which operation finds the total items?', options: ['Multiplication', 'Addition', 'Division', 'Remainder'], answer: 0, explanation: 'Multiplying boxes by items per box gives the total.' },
-        { question: 'What should the result variable represent?', options: ['Total items', 'Number of boxes', 'Items in one box', 'Remaining items'], answer: 0, explanation: 'The result variable stores boxes multiplied by items per box.' },
-      ],
-      [
-        { question: 'What is 20 divided into 4 equal groups?', options: ['5', '4', '16', '80'], answer: 0, explanation: 'The integer quotient of 20 divided by 4 is 5.' },
-        { question: 'Which value is the dividend here?', options: ['20', '4', '5', '80'], answer: 0, explanation: '20 is divided by 4, so 20 is the dividend.' },
-        { question: 'If slices is 20 and recipients is 4, what is the quotient?', options: ['5', '16', '24', '80'], answer: 0, explanation: 'The quotient is 20 / 4, which equals 5.' },
-      ],
-      [
-        { question: 'What is the remainder when 17 is divided by 5?', options: ['2', '3', '5', '17'], answer: 0, explanation: '5 × 3 = 15, leaving a remainder of 2.' },
-        { question: 'Which operator is used to find the remainder?', options: ['%', '/', '*', '++'], answer: 0, explanation: 'The remainder operator (%) returns the leftover value.' },
-        { question: 'If candies is 17 and recipients is 5, how many remain?', options: ['2', '3', '5', '12'], answer: 0, explanation: 'After 15 candies are distributed, 2 remain.' },
-      ],
-      [
-        { question: 'For 20 and 6, what is the remainder?', options: ['2', '3', '14', '26'], answer: 0, explanation: '20 divided by 6 leaves a remainder of 2.' },
-        { question: 'Which result should be 26 for inputs 20 and 6?', options: ['Sum', 'Difference', 'Quotient', 'Remainder'], answer: 0, explanation: '20 plus 6 equals 26.' },
-        { question: 'Which arithmetic result is 120 for inputs 20 and 6?', options: ['Product', 'Sum', 'Difference', 'Remainder'], answer: 0, explanation: '20 multiplied by 6 equals 120.' },
-      ],
-    ]
-    const languageQuestion: Quiz = language === 'Python'
-      ? { question: `Which Python operation is used by the ${experiment.title} program where needed?`, options: ['int(input())', 'print()', '//', 'Both input and output may be used'], answer: 3, explanation: 'Python programs use input(), int(), and print() according to the experiment.' }
-      : language === 'Java'
-        ? { question: `Which Java output statement is used in ${experiment.title}?`, options: ['System.out.println()', 'cout', 'printf()', 'print()'], answer: 0, explanation: 'Java uses System.out.println() to print a complete output line.' }
-        : language === 'C++'
-          ? { question: `Which C++ output statement is used in ${experiment.title}?`, options: ['std::cout', 'System.out.println()', 'print()', 'puts()'], answer: 0, explanation: 'C++ uses std::cout with the output stream operator.' }
-          : { question: `Which C output function is used in ${experiment.title}?`, options: ['printf()', 'cout', 'print()', 'System.out.println()'], answer: 0, explanation: 'C uses printf() to display formatted output.' }
-    return [...quizzes[i], languageQuestion]
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+}
+
+function previewHtml(task: WebTask, source = task.source) {
+  return source
+}
+
+function generatedCode(task: WebTask, accepted: string[]) {
+  const byId = new Map(task.blocks.map(block => [block.id, block]))
+  return accepted.map(id => byId.get(id)?.source || '').join('')
+}
+
+function taskSourceFromExperiment(task: WebTask) {
+  const values = state.experimentValues[task.id] || {}
+  const heading = values.heading || task.title
+  const color = values.color || '#2563eb'
+  const size = values.padding || values.width || '560'
+  const css = `body { min-height:100vh; display:grid; place-items:center; background:#eff6ff; color:#172033; }\nmain { width:min(${size}px,90%); padding:${values.padding || 24}px; text-align:center; border:2px solid ${color}; border-radius:18px; background:white; box-shadow:0 12px 32px #dbeafe; }\nh1 { color:${color}; }`
+  const body = `<main><h1>${escapeHtml(heading)}</h1><p>Live experiment preview</p><button id="experimentButton">Test JavaScript</button></main>`
+  const js = `document.getElementById("experimentButton").addEventListener("click", () => alert("Experiment works!"));`
+  return `<!doctype html>\n<html><head><meta charset="UTF-8"><style>${css}</style></head><body>${body}<script>${js}</script></body></html>`
+}
+
+function chapterForTask(task: WebTask) {
+  return levels.find(level => level.id === task.levelId)?.chapters.find(chapter => chapter.id === task.chapterId)
+}
+
+function saveState() {
+  save('wa-level', state.levelId)
+  save('wa-chapter', state.chapterId)
+  save('wa-task', state.taskId)
+  save('wa-tab', state.tab)
+  save('wa-challenges', state.challenge)
+  save('wa-quizzes', state.quiz)
+  save('wa-experiment-values', state.experimentValues)
+  localStorage.setItem('wa-theme', state.theme)
+  document.documentElement.dataset.theme = state.theme
+}
+
+function renderHeader(task: WebTask) {
+  const level = levels.find(item => item.id === state.levelId)!
+  const chapter = level.chapters.find(item => item.id === state.chapterId)!
+  return `<header class="topbar">
+    <div class="brand"><div class="brand-logo">&lt;/&gt;</div><div><div class="brand-title">Code With Vivek</div><div class="brand-subtitle">Web Development Academy</div></div></div>
+    <div class="nav-controls">
+      <label>Level<select id="levelSelect">${levels.map(item => `<option value="${item.id}" ${item.id === state.levelId ? 'selected' : ''}>${item.title}</option>`).join('')}</select></label>
+      <label>Chapter<select id="chapterSelect">${level.chapters.map(item => `<option value="${item.id}" ${item.id === state.chapterId ? 'selected' : ''}>${item.id}. ${item.title}</option>`).join('')}</select></label>
+      <label>Topic / Task<select id="taskSelect">${chapter.topics.map((topic, i) => {
+        const id = `${level.id}-${chapter.id}-${i + 1}`
+        return `<option value="${id}" ${id === task.id ? 'selected' : ''}>${i + 1}. ${topic}</option>`
+      }).join('')}</select></label>
+    </div>
+    <div class="header-actions">
+      <button class="icon-button" id="themeButton" title="Theme palette" aria-label="Theme palette">🎨</button>
+      <button class="android-button" id="androidButton" title="Android app" aria-label="Android app">▶ <span>Android</span></button>
+    </div>
+  </header>
+  <div class="theme-menu" id="themeMenu" hidden>${(['classic','dark','glass','game'] as Theme[]).map(theme => `<button data-theme="${theme}" class="${theme === state.theme ? 'selected' : ''}">${themeNames[theme]}</button>`).join('')}</div>`
+}
+
+function renderTabs(task: WebTask) {
+  const tabs: Tab[] = ['Learn','Visual','Experiment','Challenge','Quiz']
+  const completedChallenges = Object.values(state.challenge).filter(item => item.completed).length
+  const certificates = completedChallenges >= 150 ? 3 : completedChallenges >= 100 ? 2 : completedChallenges >= 50 ? 1 : 0
+  return `<nav class="tabs" aria-label="Learning sections">${tabs.map(tab => `<button data-tab="${tab}" class="${state.tab === tab ? 'active' : ''}">${tab}</button>`).join('')}</nav>
+  <section class="task-strip"><div><span>Chapter ${task.chapterId} · Certificates ${certificates}/3 · Challenges ${completedChallenges}/150</span><strong>${task.title}</strong></div><div class="task-nav"><button id="prevTask">‹ Previous</button><span>${task.taskNo} / 10</span><button id="nextTask">Next ›</button></div></section>`
+}
+
+function highlightedCode(task: WebTask) {
+  return task.source.split('\n').map((line, i) => `<button class="code-line ${i === state.line ? 'selected' : ''}" data-line="${i}"><span>${i + 1}</span><code>${escapeHtml(line)}</code></button>`).join('')
+}
+
+function renderLearn(task: WebTask) {
+  state.line = Math.min(state.line, task.source.split('\n').length - 1)
+  const lines = task.source.split('\n')
+  return `<div class="learn-layout">
+    <section class="panel learn-main">
+      <div class="panel-heading"><h1>${task.title}</h1><span>Learn</span></div>
+      <div class="preview-grid">
+        <div class="preview-card"><div class="preview-label">Interactive Live Website</div><iframe title="Live website" sandbox="allow-scripts" srcdoc="${escapeHtml(previewHtml(task))}"></iframe></div>
+      </div>
+      <div class="code-heading"><strong>Complete Source Code</strong><span>${lines.length} lines</span></div>
+      <div class="code-window" id="codeWindow">${highlightedCode(task)}</div>
+      <aside class="explanation"><strong>Line ${state.line + 1} Explanation</strong><p>${escapeHtml(task.explanations[state.line] || 'This line contributes to the lesson.')}</p></aside>
+      <div class="line-nav"><button id="prevLine" ${state.line === 0 ? 'disabled' : ''}>‹ Previous Line</button><button id="nextLine" ${state.line >= lines.length - 1 ? 'disabled' : ''}>Next Line ›</button></div>
+    </section>
+  </div>`
+}
+
+function renderVisual(task: WebTask) {
+  return `<div class="section-grid visual-layout">
+    <section class="panel"><div class="panel-heading"><h2>How the website is built</h2></div>
+      <div class="stage-buttons"><button data-stage="html" class="active">1 · HTML structure</button><button data-stage="css">2 · CSS styling</button><button data-stage="js">3 · JavaScript function</button></div>
+      <div class="stage-preview" id="stagePreview">${visualPreview(task, 'html')}</div>
+    </section>
+  </div>`
+}
+
+function visualPreview(task: WebTask, stage: string) {
+  let source = task.source
+  if (stage === 'html') source = source.replace(/<style[\s\S]*?<\/style>/, '<style>body{font-family:system-ui;padding:24px}</style>')
+  if (stage === 'html') source = source.replace(/<script[\s\S]*?<\/script>/, '')
+  if (stage === 'css') source = source.replace(/<script[\s\S]*?<\/script>/, '')
+  if (stage === 'js') return `<div class="js-visual"><div class="dom-node">button</div><span>click</span><div class="dom-node">function()</div><span>updates website</span></div><iframe title="${stage} preview" sandbox="allow-scripts" srcdoc="${escapeHtml(source)}"></iframe>`
+  return `<iframe title="${stage} preview" sandbox="allow-scripts" srcdoc="${escapeHtml(source)}"></iframe>`
+}
+
+function renderExperiment(task: WebTask) {
+  const values = state.experimentValues[task.id] || {}
+  const fields = task.experiment.fields.map(field => {
+    const value = values[field.id] ?? field.value
+    if (field.type === 'select') return `<label>${field.label}<select data-experiment="${field.id}">${field.options?.map(option => `<option ${option === value ? 'selected' : ''}>${option}</option>`).join('')}</select></label>`
+    return `<label>${field.label}<input data-experiment="${field.id}" type="${field.type}" value="${escapeHtml(value)}" ${field.min !== undefined ? `min="${field.min}" max="${field.max}"` : ''}></label>`
+  }).join('')
+  return `<div class="section-grid experiment-layout">
+    <section class="panel"><div class="panel-heading"><h2>Experiment Controls</h2></div><div class="experiment-controls">${fields}<button id="resetExperiment" class="secondary">Reset Experiment</button></div></section>
+    <section class="panel"><div class="panel-heading"><h2>Live Effect</h2></div><iframe title="Experiment preview" sandbox="allow-scripts" srcdoc="${escapeHtml(taskSourceFromExperiment(task))}"></iframe></section>
+  </div>`
+}
+
+function renderChallenge(task: WebTask) {
+  const challenge = ensureChallenge(task)
+  const completed = challenge.completed || challenge.accepted.length === task.blocks.length
+  if (completed) {
+    challenge.completed = true
+    saveState()
   }
-
-  const experiments: Experiment[] = experimentCatalog.map((item, i) => ({
-    no: i + 1,
-    title: item.title,
-    mission: item.mission,
-    description: item.description,
-    inputs: [...item.inputs],
-    result: item.expectedOutput,
-    algorithm: [...algorithms[i]],
-    flowchart: flowchartData[i],
-    programs: {
-      C: createCanonicalProgram('C', i),
-      'C++': createCanonicalProgram('C++', i),
-      Python: createCanonicalProgram('Python', i),
-      Java: createCanonicalProgram('Java', i),
-    },
-    quiz: [],
-  }))
-
-  function defaultProgress(): Progress {
-    const completed: Progress['completed'] = {}
-    const xp: Progress['xp'] = {}
-    const difficulty: Progress['difficulty'] = {}
-    const mistakes: Progress['mistakes'] = {}
-    languages.forEach(lang => {
-      completed[lang] = {}
-      xp[lang] = 0
-      difficulty[lang] = {} as Record<GameId, 'Easy' | 'Medium' | 'Hard'>
-      mistakes[lang] = {} as Record<GameId, number>
-      tabs.forEach(tab => { difficulty[lang][tab.id] = 'Easy'; mistakes[lang][tab.id] = 5 })
-    })
-    return { completed, xp, difficulty, mistakes, profile: { name: '', enrollment: '', institution: '' } }
-  }
-
-  const saved = localStorage.getItem('codeWithVivekProgress')
-  let progress: Progress = saved ? { ...defaultProgress(), ...JSON.parse(saved) } : defaultProgress()
-  const state = {
-    language: 'C' as Language,
-    colorTheme: savedColorTheme(),
-    layoutDensity: (layoutDensities.includes(localStorage.getItem('codeWithVivekLayout') as LayoutDensity)
-      ? localStorage.getItem('codeWithVivekLayout')
-      : 'Comfortable') as LayoutDensity,
-    experiment: 1,
-    game: 'algorithm' as GameId,
-    slide: 1,
-    slideDirection: 'forward' as 'forward' | 'backward',
-    introLine: 0,
-    introLineKey: '',
-    view: 'website' as 'website' | 'mobile',
-    nav: 'games',
-    mobilePickerOpen: false,
-    attempts: {} as Record<string, any>,
-    battle: {
-      active: false,
-      mode: 'device' as 'device' | 'local' | 'online',
-      round: 0,
-      stage: 0,
-      rounds: [] as number[],
-      games: [] as ('algorithm' | 'flowchart' | 'code')[],
-      playerXP: 0,
-      computerXP: 0,
-      computerProgress: 0,
-      computerPlaced: 0,
-      battleTurn: 'player' as 'player' | 'computer',
-      sharedMoves: [] as { owner: 'P' | 'C'; text: string }[],
-      playerStreak: 0,
-      seconds: 60,
-      timerRunning: false,
-      complete: false,
-      roundResolved: false,
-      stepComplete: false,
-      stepWinner: '' as '' | 'Player' | 'Computer' | 'Draw',
-    },
-    installPrompt: null as any,
-    offline: !navigator.onLine,
-  }
-  let battleCountdownHandle: number | undefined
-  let battleComputerHandle: number | undefined
-  let battleComputerTimeout: number | undefined
-
-  const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
-  const key = () => `${state.language}-${state.experiment}-${state.game}`
-  function isPlayableText(value: unknown): value is string {
-    return typeof value === 'string' && value.trim().length > 0
-  }
-
-  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-
-  function highlightSource(source: string) {
-    const tokenPattern = /#include\s*<[^>]+>|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\b(?:int|void|return|include|public|private|class|static|String|new|import|from|as|def|print|input|if|else|for|while|Scanner|std)\b/g
-    let output = ''
-    let cursor = 0
-    for (const match of source.matchAll(tokenPattern)) {
-      const start = match.index!
-      const token = match[0]
-      const kind = token.startsWith('#include') || token.startsWith('import ') ? 'syntax-preprocessor'
-        : token.startsWith('"') || token.startsWith("'") ? 'syntax-string'
-        : token.startsWith('//') ? 'syntax-comment'
-        : 'syntax-keyword'
-      output += escapeHtml(source.slice(cursor, start))
-      output += `<span class="${kind}">${escapeHtml(token)}</span>`
-      cursor = start + token.length
-    }
-    return output + escapeHtml(source.slice(cursor))
-  }
-
-  function ensureAttempt() {
-    const k = key()
-    if (state.attempts[k]) return state.attempts[k]
-    const exp = experiments[state.experiment - 1]
-    const flowNodes = state.game === 'flowchart' ? makeFlowchart(state.experiment - 1).nodes : undefined
-    const codeFragments = state.game === 'code'
-      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
-      : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
-      : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
-      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
-      : []
-    const items = base.map((text, i) => ({
-      id: `${k}-${i}`,
-      text,
-      source: codeFragments?.[i].source,
-      node: flowNodes?.[i],
-      placed: false,
-    }))
-    state.attempts[k] = {
-      available: [...items].sort(() => Math.random() - 0.5),
-      answer: [] as typeof items,
-      mistakes: 0,
-      complete: false,
-      quizIndex: 0,
-      incorrectIds: [],
-    }
-    return state.attempts[k]
-  }
-
-  function isGameComplete(game: GameId) {
-    return progress.completed[state.language]?.[state.experiment]?.[game] === true
-  }
-
-  function experimentComplete(expNo: number, language = state.language) {
-    return tabs.every(t => progress.completed[language]?.[expNo]?.[t.id] === true)
-  }
-
-  function completedCount(language = state.language) {
-    let count = 0
-    for (let i = 1; i <= 10; i++) if (experimentComplete(i, language)) count++
-    return count
-  }
-
-  function logo() {
-    return `<div class="brand"><div class="brand-logo">&lt;/&gt;</div><div><div class="brand-title">Code with Vivek</div><div class="brand-tagline">Learn · Play · Code · Achieve</div></div></div>`
-  }
-
-  function renderHeader() {
-    return `<header class="topbar">
-      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button>${renderThemeSelect()}</div>
-      ${logo()}
-      <div class="header-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div>
-    </header>`
-  }
-
-  function renderThemeSelect() {
-    return `<label class="theme-control"><span class="sr-only">Color Theme</span><select data-appearance="theme" aria-label="Color Theme">${colorThemes.map(theme => `<option ${theme === state.colorTheme ? 'selected' : ''}>${theme}</option>`).join('')}</select></label>`
-  }
-
-  function renderStats() {
-    return `<section class="stats-row">
-      <div class="stat"><span>Completed Experiments</span><strong>${completedCount()}</strong></div>
-      <div class="stat"><span>Score</span><strong>${progress.xp[state.language] || 0}</strong></div>
-      <div class="stat"><span>Certificates</span><strong>0 / 3</strong></div>
-    </section>`
-  }
-
-  function renderSelects() {
-    if (state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches) {
-      return `<button class="mobile-selection-summary" id="mobileSelectionSummary" type="button">
-        <span><small>Learning Selection</small><strong>${state.language} · Chapter 01 · ${String(state.experiment).padStart(3, '0')}</strong></span>
-        <span class="mobile-selection-chevron">⌄</span>
-      </button>`
-    }
-    return `<div class="control-row">
-      ${renderAppearanceSettings()}
-      <label>Chapter<select id="chapterSelect"><option>01 — Programming Basics</option></select></label>
-    </div>`
-  }
-
-  function renderAppearanceSettings() {
-    return `<label>Layout<select data-appearance="layout">${layoutDensities.map(layout => `<option ${layout === state.layoutDensity ? 'selected' : ''}>${layout}</option>`).join('')}</select></label>`
-  }
-
-  function renderMobilePicker() {
-    if (!state.mobilePickerOpen) return ''
-    return `<div class="mobile-picker-backdrop" role="presentation">
-      <section class="mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="Choose learning content">
-        <div class="mobile-picker-grip"></div>
-        <div class="mobile-picker-heading">
-          <div><span class="eyebrow">LEARNING SELECTION</span><h2>Choose your lesson</h2></div>
-          <button type="button" class="mobile-picker-close" id="mobilePickerClose" aria-label="Close selection">×</button>
-        </div>
-        <div class="mobile-picker-section">
-          <strong>Chapter</strong>
-          <div class="mobile-option-slider">
-            <button type="button" class="mobile-option-card chapter-card selected" data-mobile-chapter="1">
-              <span class="mobile-option-code">01</span>
-              <strong>Programming Basics</strong>
-            </button>
-          </div>
-        </div>
-        <div class="mobile-picker-section appearance-settings">
-          ${renderAppearanceSettings()}
-        </div>
-        <div class="mobile-picker-section">
-          <strong>Experiment</strong>
-          <div class="mobile-option-slider">${experiments.map(exp => `
-            <button type="button" class="mobile-option-card experiment-card ${exp.no === state.experiment ? 'selected' : ''}" data-mobile-experiment="${exp.no}">
-              <span class="mobile-option-code">${String(exp.no).padStart(3, '0')}</span>
-              <strong>${exp.title}</strong>
-            </button>`).join('')}</div>
-        </div>
-        <button type="button" class="primary mobile-picker-done" id="mobilePickerDone">Done</button>
+  const code = completed ? (challenge.editedCode || generatedCode(task, challenge.accepted)) : generatedCode(task, challenge.accepted)
+  const available = task.blocks
+    .filter(block => !challenge.accepted.includes(block.id))
+    .map(block => ({ block, sort: Math.random() }))
+    .sort((a, b) => a.sort - b.sort)
+    .map(item => item.block)
+  const availableHtml = available.map(block => `<button class="block block-${block.kind} ${challenge.redId === block.id ? 'rejected' : ''}" draggable="true" data-block="${block.id}"><span>${block.kind.toUpperCase()}</span>${escapeHtml(block.label)}</button>`).join('')
+  const workspace = task.blocks.map((block, i) => `<div class="block-slot ${challenge.accepted.includes(block.id) ? 'accepted' : ''}" data-slot="${i}" data-block-id="${block.id}">${challenge.accepted.includes(block.id) ? `<span>${block.kind.toUpperCase()}</span>${escapeHtml(block.label)} <b>✓</b>` : `<span>Slot ${i + 1}</span>`}</div>`).join('')
+  const accuracy = challenge.mistakes === 0 ? 100 : Math.round((challenge.score / (challenge.score + challenge.mistakes * 10)) * 100)
+  return `<div class="challenge-layout">
+    <section class="challenge-top panel">
+      <div class="challenge-instructions"><strong>Task instructions</strong><p>${task.instructions}</p></div>
+      <div class="challenge-stats"><div>Lives <span>${Array.from({length:5}, (_,i) => i < challenge.lives ? '♥' : '♡').join('')}</span></div><div>Mistakes <strong>${challenge.mistakes}</strong></div><div>Score <strong>${challenge.score}</strong></div><div>Accuracy <strong>${accuracy}%</strong></div></div>
+      <div class="progress-track"><span style="width:${Math.round(challenge.accepted.length / task.blocks.length * 100)}%"></span></div>
+    </section>
+    <div class="challenge-previews">
+      <section class="panel preview-card"><div class="preview-label">Target Website</div><iframe title="Target" sandbox="allow-scripts" srcdoc="${escapeHtml(task.source)}"></iframe></section>
+      <section class="panel preview-card"><div class="preview-label">Live Website</div><iframe title="Live challenge" sandbox="allow-scripts" srcdoc="${escapeHtml(code || '<h1>Build the website</h1>')}"></iframe></section>
+    </div>
+    ${challenge.lives <= 0 ? `<section class="game-over panel"><h2>Game Over</h2><button id="restartChallenge" class="primary">Restart Challenge</button></section>` : ''}
+    ${completed ? `<section class="completion-banner"><strong>Challenge Completed</strong><p>What Did You Learn? ${task.learning.join(', ')}.</p></section>` : ''}
+    <div class="challenge-work">
+      <section class="panel workspace-panel"><div class="panel-heading"><h2>Common Workspace</h2></div><div class="workspace">${workspace}</div></section>
+      <section class="panel available-panel"><div class="panel-heading"><h2>Available Blocks</h2></div><div class="block-list">${availableHtml || '<p>All required blocks placed.</p>'}</div></section>
+      <section class="panel code-panel"><div class="panel-heading"><h2>${completed ? 'Editable Code' : 'Generated Code'}</h2><div class="code-actions">${completed ? '<button id="runCode">Run Code</button><button id="resetCode">Reset Code</button><button id="copyCode">Copy</button><button id="downloadCode">Download</button>' : ''}</div></div>
+        ${completed ? `<textarea id="codeEditor" spellcheck="false">${escapeHtml(code)}</textarea><div class="console" id="console">Console ready</div>` : `<pre class="generated-code">${escapeHtml(code || '// Place all required blocks')}</pre>`}
       </section>
-    </div>`
+    </div>
+    ${challenge.lives > 0 && !completed ? `<div class="hint-bar"><button id="hintButton" class="secondary">Get Hint</button><p id="hintText"></p></div>` : ''}
+  </div>`
+}
+
+function renderQuiz(task: WebTask) {
+  const quiz = state.quiz[task.id] || { answers: [], completed: false }
+  const index = quiz.answers.length
+  if (quiz.completed) {
+    const correct = quiz.answers.filter((answer, i) => answer === task.quiz[i].answer).length
+    return `<section class="panel quiz-panel"><div class="panel-heading"><h2>Quiz Complete</h2></div><div class="quiz-score">${correct} / ${task.quiz.length}<span>${Math.round(correct / task.quiz.length * 100)}%</span></div><button id="retryQuiz" class="primary">Retry Quiz</button></section>`
   }
-
-  function renderNav() {
-    return `<nav class="nav">${[['home','Home'],['games','Games'],['battle','Battle'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
+  if (index >= task.quiz.length) {
+    quiz.completed = true
+    state.quiz[task.id] = quiz
+    saveState()
+  } else {
+    const question = task.quiz[index]
+    return `<section class="panel quiz-panel"><div class="panel-heading"><h2>Question ${index + 1} / ${task.quiz.length}</h2></div><h3>${question.question}</h3><div class="quiz-options">${question.options.map((option, i) => `<button data-answer="${i}" ${quiz.answers[index] !== undefined ? 'disabled' : ''}>${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div></section>`
   }
+  return renderQuiz(task)
+}
 
-  function stopBattleTimers() {
-    if (battleCountdownHandle !== undefined) window.clearInterval(battleCountdownHandle)
-    if (battleComputerHandle !== undefined) window.clearInterval(battleComputerHandle)
-    if (battleComputerTimeout !== undefined) window.clearTimeout(battleComputerTimeout)
-    battleCountdownHandle = undefined
-    battleComputerHandle = undefined
-    battleComputerTimeout = undefined
+function render() {
+  const task = getTask()
+  document.documentElement.dataset.theme = state.theme
+  app.innerHTML = `<main class="app-shell">${renderHeader(task)}${renderTabs(task)}<div class="content">
+    ${state.tab === 'Learn' ? renderLearn(task) : ''}
+    ${state.tab === 'Visual' ? renderVisual(task) : ''}
+    ${state.tab === 'Experiment' ? renderExperiment(task) : ''}
+    ${state.tab === 'Challenge' ? renderChallenge(task) : ''}
+    ${state.tab === 'Quiz' ? renderQuiz(task) : ''}
+  </div></main>`
+  bind(task)
+  saveState()
+}
+
+function placeBlock(task: WebTask, blockId: string) {
+  const challenge = ensureChallenge(task)
+  if (challenge.completed || challenge.lives <= 0) return
+  const block = task.blocks.find(item => item.id === blockId)
+  if (!block) return
+  const expected = task.blocks[challenge.accepted.length]
+  if (block.id === expected?.id) {
+    challenge.accepted.push(block.id)
+    challenge.score += 10
+    challenge.redId = undefined
+  } else {
+    challenge.mistakes += 1
+    challenge.lives -= 1
+    challenge.redId = block.id
   }
-
-  function startBattleTimers() {
-    stopBattleTimers()
-    battleCountdownHandle = window.setInterval(() => {
-      if (state.nav !== 'battle' || !state.battle.active || state.battle.roundResolved) return
-      state.battle.seconds--
-      if (state.battle.seconds <= 0) {
-        state.battle.seconds = 0
-        state.battle.timerRunning = false
-        const exp = experiments[state.experiment - 1]
-        const base = getBattleBase(exp)
-        while (state.battle.sharedMoves.length < base.length) {
-          state.battle.sharedMoves.push({ owner: 'C', text: base[state.battle.sharedMoves.length] })
-        }
-        resolveBattleSequence()
-        stopBattleTimers()
-        render()
-        return
-      }
-      const timer = document.querySelector('#battleTimer')
-      if (timer) {
-        timer.textContent = `⏱ ${state.battle.seconds}s`
-        timer.classList.toggle('danger', state.battle.seconds <= 10)
-      }
-    }, 1000)
-
+  if (challenge.accepted.length === task.blocks.length) {
+    challenge.completed = true
+    challenge.editedCode = task.source
   }
-
-  function scheduleComputerMove() {
-    if (battleComputerTimeout !== undefined) window.clearTimeout(battleComputerTimeout)
-    battleComputerTimeout = window.setTimeout(() => {
-      if (state.nav !== 'battle' || !state.battle.active || state.battle.roundResolved || state.battle.stepComplete) return
-      if (state.battle.battleTurn !== 'computer') return
-      const attempt = ensureAttempt()
-      const exp = experiments[state.experiment - 1]
-      const base = getBattleBase(exp)
-      const computerIndex = state.battle.sharedMoves.length
-      const nextText = base[computerIndex]
-      if (!nextText) {
-        resolveBattleSequence()
-        stopBattleTimers()
-        render()
-        return
-      }
-      state.battle.sharedMoves.push({ owner: 'C', text: nextText })
-      attempt.available = attempt.available.filter((item: any) => item.id !== `${key()}-${computerIndex}`)
-      state.battle.computerPlaced++
-      state.battle.computerProgress = Math.round(state.battle.computerPlaced / base.length * 100)
-      state.battle.battleTurn = 'player'
-      if (state.battle.sharedMoves.length >= base.length) resolveBattleSequence()
-      render()
-    }, 2000)
-  }
-
-  function startBattle() {
-    state.battle.mode = 'device'
-    state.battle.round = 1
-    state.battle.stage = 0
-    state.battle.playerXP = 0
-    state.battle.computerXP = 0
-    state.battle.computerProgress = 0
-    state.battle.computerPlaced = 0
-    state.battle.battleTurn = 'player'
-    state.battle.sharedMoves = []
-    state.battle.battleTurn = 'player'
-    state.battle.sharedMoves = []
-    state.battle.playerStreak = 0
-    state.battle.seconds = 60
-    state.battle.timerRunning = true
-    state.battle.complete = false
-    state.battle.roundResolved = false
-    state.battle.stepComplete = false
-    state.battle.stepWinner = ''
-    state.battle.active = true
-    state.attempts = {}
-    prepareBattleRound()
-    startBattleTimers()
-  }
-
-  function prepareBattleRound() {
-    const battleGames: ('algorithm' | 'flowchart' | 'code')[] = ['algorithm', 'flowchart', 'code']
-    if (state.battle.stage === 0) {
-      state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
-    }
-    state.game = battleGames[state.battle.stage]
-    state.battle.computerProgress = 0
-    state.battle.computerPlaced = 0
-    state.battle.battleTurn = 'player'
-    state.battle.sharedMoves = []
-    state.battle.roundResolved = false
-    state.battle.stepComplete = false
-    state.battle.stepWinner = ''
-    state.battle.seconds = 60
-    state.battle.timerRunning = true
-    state.slide = 1
-    state.attempts = {}
-  }
-
-  function advanceBattleRound() {
-    if (state.battle.stage < 2) {
-      state.battle.stage++
-    } else {
-      state.battle.stage = 0
-      state.battle.round++
-    }
-    prepareBattleRound()
-    startBattleTimers()
-    render()
-  }
-
-  function resolveBattleSequence() {
-    if (state.battle.stepComplete) return
-    const playerMoves = state.battle.sharedMoves.filter(move => move.owner === 'P').length
-    const computerMoves = state.battle.sharedMoves.filter(move => move.owner === 'C').length
-    state.battle.stepComplete = true
-    state.battle.roundResolved = true
-    if (playerMoves > computerMoves) {
-      state.battle.playerXP += 20
-      state.battle.playerStreak++
-      state.battle.stepWinner = 'Player'
-    } else if (computerMoves > playerMoves) {
-      state.battle.computerXP += 20
-      state.battle.playerStreak = 0
-      state.battle.stepWinner = 'Computer'
-    } else {
-      state.battle.stepWinner = 'Draw'
-    }
-    state.battle.timerRunning = false
-  }
-
-  function getBattleBase(exp: Experiment) {
-    if (state.game === 'algorithm') return exp.algorithm.filter(isPlayableText)
-    if (state.game === 'flowchart') return makeFlowchart(exp.no - 1).nodes.map(node => node.label)
-    return codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code).map(fragment => fragment.label)
-  }
-
-  function renderBattle() {
-    if (!state.battle.active) {
-      return `<section class="page-card battle-page">
-        <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
-        <div class="battle-mode-grid">
-          <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play vs Device</strong><small>Adaptive Computer opponent</small></button>
-          <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
-        </div></div>
-      </section>`
-    }
-
-    if (state.battle.complete) {
-      const winner = state.battle.playerXP === state.battle.computerXP
-        ? 'Draw'
-        : state.battle.playerXP > state.battle.computerXP ? 'Player Wins' : 'Computer Wins'
-      return `<section class="page-card battle-page">
-        <div class="battle-result"><span class="eyebrow">BATTLE COMPLETE</span><h1>${winner}</h1>
-        <div class="battle-score"><div><span>Player</span><strong>${state.battle.playerXP} XP</strong></div><div><span>Computer</span><strong>${state.battle.computerXP} XP</strong></div></div>
-        <button class="primary" id="battleAgainBtn">Play Again</button></div>
-      </section>`
-    }
-
-    const exp = experiments[state.experiment - 1]
-    const attempt = ensureAttempt()
-    const base = getBattleBase(exp)
-    if (!state.battle.stepComplete && base.length > 0 && state.battle.sharedMoves.length >= base.length) {
-      resolveBattleSequence()
-      stopBattleTimers()
-    }
-    const playerProgress = attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
-    const gameLabel = tabs.find(tab => tab.id === state.game)?.label || 'Algorithm'
-    const computerProgress = state.battle.computerProgress
-    const turnLabel = state.battle.stepComplete
-      ? 'Step complete'
-      : state.battle.battleTurn === 'player' ? 'Your turn — place one block' : 'Computer turn'
-    const sharedSlots = base.map((text, i) => {
-      const move = state.battle.sharedMoves[i]
-      return `<div class="battle-shared-slot ${move ? 'filled' : ''}"><span class="battle-slot-number">${i + 1}</span>${move ? `<strong>${escapeHtml(move.text)}</strong><b class="${move.owner === 'P' ? 'owner-player' : 'owner-computer'}">${move.owner}</b>` : '<span class="battle-slot-empty">Waiting</span>'}</div>`
-    }).join('')
-
-    return `<section class="page-card battle-page">
-      <div class="battle-heading"><div><span class="eyebrow">DEVICE CHALLENGE · #${state.battle.round} · STEP ${state.battle.stage + 1} OF 3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
-      <div class="battle-scoreboard"><div><span class="battle-participant"><span class="battle-avatar player-avatar">P</span><span>Player · ${state.battle.playerStreak} streak</span></span><strong>${state.battle.playerXP} XP</strong><div class="progress-track"><span style="width:${playerProgress}%"></span></div></div>
-      <div><span class="battle-participant"><span class="battle-avatar computer-avatar">C</span><span>Computer</span></span><strong>${state.battle.computerXP} XP</strong><div class="progress-track"><span style="width:${computerProgress}%"></span></div></div></div>
-      <div class="battle-turn-row"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length} / ${base.length} moves</span></div>
-      <div class="battle-shared-list">${sharedSlots}</div>
-      ${renderBattleAvailableBlocks(attempt)}
-      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="success-ring">✓</span><h2>Congratulations!</h2><p>${state.battle.stepWinner} wins this ${gameLabel} step</p><button class="primary" id="nextBattleStepBtn">Next</button></div>` : ''}
-      <div class="battle-round-status"><span>${attempt.complete ? 'Step complete' : 'Place one block in your turn'}</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
-    </section>`
-  }
-
-  function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
-      <div class="experiment-grid">${experiments.map(exp => {
-        const completed = experimentComplete(exp.no)
-        return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
-          <span class="exp-number">${completed ? '✓' : String(exp.no).padStart(3,'0')}</span><span><strong>${exp.title}</strong><small>${exp.mission}</small></span>
-        </button>`
-      }).join('')}</div></section>`
-  }
-
-  function renderProfile() {
-    return `<section class="page-card profile"><span class="eyebrow">STUDENT PROFILE</span><h2>Your Learning Profile</h2>
-      <div class="profile-form">
-        <label>Full Name<input id="profileName" value="${escapeHtml(progress.profile.name)}" placeholder="Enter full name"></label>
-        <label>Enrollment Number<input id="profileEnrollment" value="${escapeHtml(progress.profile.enrollment)}" placeholder="Optional"></label>
-        <label>Institution Name<input id="profileInstitution" value="${escapeHtml(progress.profile.institution)}" placeholder="Optional"></label>
-        <button class="primary" id="saveProfile">Save Profile</button>
-      </div></section>`
-  }
-
-  function renderAwards() {
-    const done = completedCount()
-    const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerXP: number; computerXP: number; date: string } | null
-    const milestones = [['Foundation Certificate',50,'Foundation'],['Intermediate Certificate',100,'Intermediate'],['Advanced Certificate',150,'Advanced']]
-    return `<section class="page-card awards"><div class="section-heading"><div><span class="eyebrow">${state.language}</span><h2>Certificate Achievement Centre</h2></div></div>
-      ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattle.playerXP === lastBattle.computerXP ? 'Draw' : lastBattle.playerXP > lastBattle.computerXP ? 'Player Victory' : 'Computer Victory'}</h3><p>Player ${lastBattle.playerXP} XP · Computer ${lastBattle.computerXP} XP</p></div></article>` : ''}
-      <div class="certificate-grid">${milestones.map(([title,need]) => `<article class="certificate-card"><div class="certificate-seal">★</div><h3>${title}</h3><p>${need} experiments</p>
-        <div class="mini-progress"><span style="width:${Math.min(done / Number(need) * 100,100)}%"></span></div><strong>${done} / ${need} completed</strong><span class="locked">🔒 Locked</span>
-        <button class="secondary" id="previewCertificate" disabled>Preview Certificate</button></article>`).join('')}</div></section>`
-  }
-
-  function simulationHtml(exp: Experiment) {
-    const i = exp.no - 1
-    if (i === 0) return `<div class="simulation robot"><div class="robot-body"><div class="antenna"></div><div class="robot-head"><i></i><i></i></div><div class="robot-screen">Hello World</div></div></div>`
-    if (i === 1) return `<div class="simulation identity-card"><span>ID CARD</span><div class="avatar">R</div><dl><dt>Name</dt><dd>Rahul</dd><dt>Age</dt><dd>18</dd><dt>City</dt><dd>Vadodara</dd></dl></div>`
-    if (i === 2) return `<div class="simulation scanner"><div class="scanner-line"></div><div class="scanner-display"><span>NAME</span><strong>${escapeHtml(exp.inputs[0] || 'Rahul')}</strong></div></div>`
-    if (i === 3) return `<div class="simulation machine"><div class="machine-box"><span>${exp.inputs[0]}</span></div><div class="arrow">→</div><div class="machine-output">${exp.inputs[0]}</div></div>`
-    if (i === 4) return `<div class="simulation coins"><div class="coin-group">${Array.from({length:12},()=>'<b></b>').join('')}</div><strong>+</strong><div class="coin-group">${Array.from({length:8},()=>'<b></b>').join('')}</div><strong>= 20</strong></div>`
-    if (i === 5) return `<div class="simulation balance"><span>₹500</span><strong>− ₹125</strong><span class="balance-out">₹375</span></div>`
-    if (i === 6) return `<div class="simulation factory">${Array.from({length:6},()=>'<div class="box">8</div>').join('')}<strong>6 × 8 = 48</strong></div>`
-    if (i === 7) return `<div class="simulation pizza"><div class="pizza"><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>20 ÷ 4 = 5</strong></div>`
-    if (i === 8) return `<div class="simulation candy"><div class="candy-group">${Array.from({length:15},()=>'<b></b>').join('')}</div><strong>Remainder: 2</strong></div>`
-    return `<div class="simulation calculator"><div class="calculator-screen"><span>${escapeHtml(exp.inputs.join(' '))}</span><strong>${escapeHtml(exp.result)}</strong></div></div>`
-  }
-
-  function flowchartLines(label: string, width: number) {
-    const maxChars = Math.max(12, Math.floor((width - 34) / 8))
-    const words = label.split(/\s+/)
-    const lines: string[] = []
-    let line = ''
-    words.forEach(word => {
-      if (line && `${line} ${word}`.length > maxChars) {
-        lines.push(line)
-        line = word
-      } else {
-        line = line ? `${line} ${word}` : word
-      }
-    })
-    if (line) lines.push(line)
-    return lines
-  }
-
-  function flowchartMetrics(node: FlowchartNode) {
-    const width = node.type === 'terminator' ? 200 : node.type === 'decision' ? 224 : 248
-    const lines = flowchartLines(node.label, width)
-    const height = Math.max(node.type === 'decision' ? 88 : 62, lines.length * 17 + 26)
-    return { width, height, lines }
-  }
-
-  function FlowchartNode(node: FlowchartNode, x: number, y: number) {
-    const { width, height, lines } = flowchartMetrics(node)
-    const halfWidth = width / 2
-    const halfHeight = height / 2
-    const shape = node.type === 'terminator'
-      ? `<ellipse cx="0" cy="0" rx="${halfWidth}" ry="${halfHeight}" />`
-      : node.type === 'inputOutput'
-        ? `<polygon points="${-halfWidth + 18},${-halfHeight} ${halfWidth},${-halfHeight} ${halfWidth - 18},${halfHeight} ${-halfWidth},${halfHeight}" />`
-        : node.type === 'decision'
-          ? `<polygon points="0,${-halfHeight} ${halfWidth},0 0,${halfHeight} ${-halfWidth},0" />`
-          : node.type === 'connector'
-            ? `<circle cx="0" cy="0" r="${Math.min(halfWidth, halfHeight)}" />`
-            : `<rect x="${-halfWidth}" y="${-halfHeight}" width="${width}" height="${height}" />${node.type === 'predefinedProcess' ? `<path class="process-edge" d="M ${-halfWidth + 16} ${-halfHeight} V ${halfHeight} M ${halfWidth - 16} ${-halfHeight} V ${halfHeight}" />` : ''}`
-    const lineStart = -((lines.length - 1) * 17) / 2
-    const text = lines.map((line, i) => `<tspan x="0" y="${lineStart + i * 17}">${escapeHtml(line)}</tspan>`).join('')
-    return `<g class="flowchart-node node-placed" transform="translate(${x} ${y})">${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
-  }
-
-  function FlowchartPlaceholder(slot: number, x: number, y: number) {
-    const width = 248
-    const height = 58
-    return `<g class="flowchart-placeholder" transform="translate(${x} ${y})" data-slot="${slot}" tabindex="0" role="group" aria-label="Empty flowchart slot ${slot + 1}"><rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="6" /><text class="flowchart-placeholder-number" text-anchor="middle" dominant-baseline="middle">${slot + 1}</text></g>`
-  }
-
-  function flowchartLayout(definition: FlowchartDefinition) {
-    const columns = definition.nodes.map(node => node.column ?? 0)
-    const minColumn = Math.min(...columns)
-    const maxColumn = Math.max(...columns)
-    const width = 320 + (maxColumn - minColumn) * 250
-    const rowHeights = new Map<number, number>()
-    definition.nodes.forEach((node, i) => {
-      const row = node.row ?? i
-      rowHeights.set(row, Math.max(rowHeights.get(row) || 0, flowchartMetrics(node).height))
-    })
-    const orderedRows = [...rowHeights.keys()].sort((a, b) => a - b)
-    const rowCenters = new Map<number, number>()
-    let nextTop = 30
-    orderedRows.forEach(row => {
-      const height = rowHeights.get(row)!
-      rowCenters.set(row, nextTop + height / 2)
-      nextTop += height + 28
-    })
-    const positions = new Map<string, { x: number; y: number; width: number; height: number }>()
-    definition.nodes.forEach((node, i) => {
-      const metrics = flowchartMetrics(node)
-      positions.set(node.id, {
-        x: 160 + ((node.column ?? 0) - minColumn) * 250,
-        y: rowCenters.get(node.row ?? i)!,
-        width: metrics.width,
-        height: metrics.height,
-      })
-    })
-    return { width, height: nextTop + 2, positions }
-  }
-
-  function Flowchart(definition: FlowchartDefinition, attempt: any) {
-    const layout = flowchartLayout(definition)
-    const arrows = definition.edges.map(edge => {
-      const from = layout.positions.get(edge.from)
-      const to = layout.positions.get(edge.to)
-      if (!from || !to) return ''
-      const fromNode = definition.nodes.find(node => node.id === edge.from)!
-      const toNode = definition.nodes.find(node => node.id === edge.to)!
-      const fromPlaced = attempt.answer[definition.nodes.indexOf(fromNode)] !== undefined
-      const toPlaced = attempt.answer[definition.nodes.indexOf(toNode)] !== undefined
-      const fromHeight = fromPlaced ? from.height : 58
-      const toHeight = toPlaced ? to.height : 58
-      const sourceY = from.y + fromHeight / 2
-      const targetY = to.y - toHeight / 2
-      if (fromNode.type === 'decision' && edge.label && toNode.column !== fromNode.column) {
-        const direction = to.x > from.x ? 1 : -1
-        const sourceX = from.x + direction * (fromPlaced ? from.width / 2 : 124)
-        const labelX = (sourceX + to.x) / 2
-        return `<path class="flowchart-arrow flowchart-branch-arrow" d="M ${sourceX} ${from.y} H ${to.x} V ${targetY}" marker-end="url(#flowchart-arrowhead)" /><text class="flowchart-edge-label" x="${labelX}" y="${from.y - 8}">${escapeHtml(edge.label)}</text>`
-      }
-      if (to.y > from.y) {
-        const midY = sourceY + Math.max(14, (targetY - sourceY) / 2)
-        const path = from.x === to.x
-          ? `M ${from.x} ${sourceY} V ${targetY}`
-          : `M ${from.x} ${sourceY} V ${midY} H ${to.x} V ${targetY}`
-        return `<path class="flowchart-arrow" d="${path}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${(from.x + to.x) / 2}" y="${midY - 5}">${escapeHtml(edge.label)}</text>` : ''}`
-      }
-      const routeX = layout.width - 16
-      const sourceX = from.x + (fromPlaced ? from.width / 2 : 124)
-      const targetX = to.x + (toPlaced ? to.width / 2 : 124)
-      return `<path class="flowchart-arrow loop-arrow" d="M ${sourceX} ${from.y} H ${routeX} V ${to.y} H ${targetX}" marker-end="url(#flowchart-arrowhead)" />${edge.label ? `<text class="flowchart-edge-label" x="${routeX - 4}" y="${(from.y + to.y) / 2 - 5}" text-anchor="end">${escapeHtml(edge.label)}</text>` : ''}`
-    }).join('')
-    const nodes = definition.nodes.map((node, i) => {
-      const position = layout.positions.get(node.id)!
-      return attempt.answer[i]
-        ? FlowchartNode(node, position.x, position.y)
-        : FlowchartPlaceholder(i, position.x, position.y)
-    }).join('')
-    return { ...layout, svg: `${arrows}${nodes}` }
-  }
-
-  function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
-    const definition = makeFlowchart(exp.no - 1)
-    const diagram = Flowchart(definition, attempt)
-    const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
-    return `<div class="workspace flowchart-workspace"><div class="workspace-col flowchart-available"><div class="workspace-title">AVAILABLE BLOCKS</div>
-      <div class="block-list">${attempt.available.map((item: any) => {
-        const status = attempt.incorrectIds.includes(item.id) ? 'incorrect' : 'available'
-        return `<button class="flowchart-block-button ${status === 'incorrect' ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" aria-label="Flowchart operation: ${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.node.label)}</span></button>`
-      }).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
-      <div class="workspace-col flowchart-result"><div class="flowchart-result-heading"><div class="workspace-title">YOUR FLOWCHART</div>${complex ? '<div class="flowchart-view-controls"><button type="button" class="active" data-flow-view="fit">Fit to View</button><button type="button" data-flow-view="full">Full View</button></div>' : ''}</div>
-      <div class="flowchart-scroll ${complex ? 'complex-flowchart fit-view' : ''}" style="--diagram-width:${diagram.width}px;--diagram-height:${diagram.height}px">
-        <svg class="flowchart-diagram" viewBox="0 0 ${diagram.width} ${diagram.height}" role="img" aria-label="Your flowchart"><defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>${diagram.svg}</svg>
-      </div></div></div>`
-  }
-
-  function renderBattleAvailableBlocks(attempt: any) {
-    const disabled = attempt.complete || state.battle.stepComplete || state.battle.battleTurn !== 'player'
-    return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
-      const label = state.game === 'flowchart' ? item.node?.label : item.text
-      return `<button type="button" class="battle-block" data-block="${item.id}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(label)}</span></button>`
-    }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></div>`
-  }
-
-  function renderArrange(attempt: any, exp: Experiment) {
-    const limit = progress.mistakes[state.language][state.game] || 5
-    if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
-    if (state.game === 'code') return renderCodeWorkspace(attempt, exp, limit)
-    const base = exp.algorithm.filter(isPlayableText)
-    return `<div class="workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
-      <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
-      <div class="workspace-col"><div class="workspace-title">${state.game === 'algorithm' ? 'YOUR ALGORITHM' : 'YOUR CODE'}</div>
-      <div class="answer-list">${base.map((_: string, i: number) => {
-        const item = attempt.answer[i]
-        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="${state.game === 'code' ? 'code-text' : ''}">${escapeHtml(item.text)}</span>` : ''}</div>`
-      }).join('')}</div></div></div>`
-  }
-
-  function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
-    const source = exp.programs[state.language]
-    const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
-    const completed = attempt.complete
-    const arranged = completed ? fragments.map(fragment => ({ text: fragment.label })) : attempt.answer
-    const availableBlocks = completed
-      ? '<div class="empty-note">All blocks placed</div>'
-      : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'
-    return `<div class="workspace code-workspace"><div class="workspace-col">
-      ${completed ? '' : '<div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div></div>'}
-      ${completed ? availableBlocks : `<div class="block-list">${availableBlocks}</div>`}</div>
-      <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
-      <div class="answer-list">${fragments.map((_: unknown, i: number) => {
-        const item = arranged[i]
-        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre>` : ''}</div>`
-      }).join('')}</div>
-      </div></div>${completed ? `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>` : ''}`
-  }
-
-  function renderCodePlayground(attempt: any, exp: Experiment) {
-    const source = typeof attempt.editedSource === 'string'
-      ? attempt.editedSource
-      : attempt.reconstructedSource || exp.programs[state.language]
-    const hasProgramInput = exp.inputs.length > 0
-    return `<section class="code-playground" aria-labelledby="codePlaygroundTitle">
-      <div class="code-playground-heading"><div><span class="eyebrow">CODE CHALLENGE COMPLETE</span><h3 id="codePlaygroundTitle">Edit and run your program</h3></div><span class="code-playground-badge">✓ Completed</span></div>
-      <div class="code-playground-fields ${hasProgramInput ? '' : 'single-field'}">
-        <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(1, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
-        ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(1, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(exp.inputs.join('\n'))}</textarea></label>` : ''}
-      </div>
-      <div class="code-playground-actions"><button type="button" class="primary" id="runCodeBtn">Run Code</button><button type="button" class="secondary" id="resetCodeBtn">Reset to original</button></div>
-      <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
-      <div class="code-run-status" id="codeRunStatus" data-state="idle" role="status" aria-live="polite">Edit your code or input, then select Run Code.</div>
-    </section>`
-  }
-
-  function renderQuiz(attempt: any) {
-    const quiz = makeQuiz(state.experiment - 1, state.language)
-    if (attempt.complete) return `<div class="quiz-complete"><div class="success-ring">✓</div><h3>Quiz complete</h3><p>All questions answered correctly.</p></div>`
-    const q = quiz[attempt.quizIndex]
-    const options = q.options.map((option, i) => ({ option, i })).sort(() => Math.random() - 0.5)
-    return `<div class="quiz-layout"><div class="quiz-panel"><div class="quiz-progress">Question ${attempt.quizIndex + 1} of ${quiz.length}</div><h3>${escapeHtml(q.question)}</h3>
-      <div class="quiz-options">${options.map(({option,i}) => `<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div></div></div>`
-  }
-
-  function renderGame(exp: Experiment) {
-    const attempt = ensureAttempt()
-    const codeFragments = state.game === 'code'
-      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
-      : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
-      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes.map(node => node.label)
-      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
-      : []
-    const progressPercent = state.game === 'quiz'
-      ? attempt.complete ? 100 : Math.round(attempt.quizIndex / makeQuiz(exp.no - 1, state.language).length * 100)
-      : attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
-    const diff = progress.difficulty[state.language][state.game]
-    const limit = progress.mistakes[state.language][state.game]
-    return `<section class="dashboard-card slide-game-card">
-      <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
-      <div class="game-settings"><label>Difficulty Level<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Maximum Mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-      <div class="game-stats"><div><span>Game XP</span><strong>${isGameComplete(state.game) ? '20' : '0'} / 20</strong></div><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
-      <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
-      <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
-      ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      ${state.game === 'quiz' ? '' : `<div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>`}
-      <div class="game-controls">${attempt.complete ? '' : '<button class="secondary" id="hintBtn">Hint</button>'}<button class="secondary" id="restartActivityBtn">Restart</button></div>
-    </section>`
-  }
-
-  function renderMissionSlide(exp: Experiment) {
-    return renderLineByLineIntroduction(exp)
-  }
-
-  function lineExplanation(exp: Experiment, line: string): { explanation: string; visual: string } {
-    const trimmed = line.trim()
-    const lower = trimmed.toLowerCase()
-    const inputText = exp.inputs.join(', ') || 'sample value'
-    const outputText = exp.result.replace(/\n/g, ' ')
-
-    if (/^#include|^import\b|^using\b/.test(trimmed) || lower.startsWith('package ')) {
-      return {
-        explanation: 'Adds the library or package this program needs.',
-        visual: '<span class="intro-visual-pill">Library</span><span class="intro-visual-arrow">→</span><span class="intro-visual-pill">Program</span>',
-      }
-    }
-    if (/^(int\s+)?main\s*\(/.test(trimmed) || /^public\s+static\s+void\s+main/.test(trimmed)) {
-      return {
-        explanation: 'This is the starting point where program execution begins.',
-        visual: '<span class="intro-visual-start">START</span><span class="intro-visual-arrow">→</span><span class="intro-visual-pill">Program</span>',
-      }
-    }
-    if (/\b(input|cin|scanf|nextInt|next)\b/.test(lower)) {
-      return {
-        explanation: 'Receives a value from the user and stores it for the program to use.',
-        visual: `<span class="intro-visual-input">User: ${escapeHtml(inputText)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">variable</span>`,
-      }
-    }
-    if (/\b(print|puts|printf|cout|println)\b/.test(lower)) {
-      return {
-        explanation: 'Displays the result or message on the console.',
-        visual: `<span class="intro-visual-memory">result</span><span class="intro-visual-arrow">→</span><span class="intro-visual-console">Console: ${escapeHtml(outputText)}</span>`,
-      }
-    }
-    if (/(^|\W)(if|else\s+if)\b/.test(lower)) {
-      return {
-        explanation: 'Checks a condition and decides which statement should run.',
-        visual: '<span class="intro-visual-condition">Condition?</span><span class="intro-visual-arrow">→</span><span class="intro-visual-yes">Yes</span><span class="intro-visual-no">/ No</span>',
-      }
-    }
-    if (/(^|\W)(while|for)\b/.test(lower)) {
-      return {
-        explanation: 'Repeats a set of statements while the loop condition continues.',
-        visual: '<span class="intro-visual-memory">Iteration 1</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">Iteration 2</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">Iteration 3</span>',
-      }
-    }
-    if (/(\[[0-9]+\]|\barray\b|\blist\b)/.test(lower)) {
-      return {
-        explanation: 'Stores related values in an array and accesses each value by its index.',
-        visual: '<span class="intro-visual-memory">[0]<small>value</small></span><span class="intro-visual-memory">[1]<small>value</small></span><span class="intro-visual-memory">[2]<small>value</small></span>',
-      }
-    }
-    if (/\*\s*[A-Za-z_]|&[A-Za-z_]\w*/.test(trimmed)) {
-      return {
-        explanation: 'Works with a memory address or reads the value stored at that address.',
-        visual: '<span class="intro-visual-memory">Address 0x100<small>value</small></span><span class="intro-visual-arrow">↔</span><span class="intro-visual-pill">Pointer</span>',
-      }
-    }
-    if (/^[A-Za-z_]\w*\s*\([^;]*\);?$/.test(trimmed)) {
-      return {
-        explanation: 'Calls a function and may pass values to it for processing.',
-        visual: '<span class="intro-visual-pill">Call function</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">result</span>',
-      }
-    }
-    if (/[\+\-*\/%]=?|=/.test(trimmed) && !/==|<=|>=|!=/.test(trimmed)) {
-      const match = trimmed.match(/([A-Za-z_]\w*)\s*(?:=)\s*(.+?);?$/)
-      if (match) {
-        const variable = match[1]
-        const expression = match[2].replace(/[;]/g, '').trim()
-        const arithmetic = expression.match(/^(\d+|\w+)\s*([+\-*\/%])\s*(\d+|\w+)/)
-        if (arithmetic) {
-          const left = arithmetic[1]
-          const operator = arithmetic[2]
-          const right = arithmetic[3]
-          let result = `${left} ${operator} ${right}`
-          if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
-            const leftNumber = Number(left)
-            const rightNumber = Number(right)
-            if (operator === '+') result = String(leftNumber + rightNumber)
-            else if (operator === '-') result = String(leftNumber - rightNumber)
-            else if (operator === '*') result = String(leftNumber * rightNumber)
-            else if (operator === '/') result = String(leftNumber / rightNumber)
-            else if (operator === '%') result = String(leftNumber % rightNumber)
-          } else {
-            const leftValue = exp.inputs[0]
-            const rightValue = exp.inputs[1] || exp.inputs[0]
-            if (leftValue !== undefined) {
-              const leftNumber = Number(leftValue)
-              const rightNumber = Number(rightValue)
-              if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) {
-                let calculated: number
-                if (operator === '+') calculated = leftNumber + rightNumber
-                else if (operator === '-') calculated = leftNumber - rightNumber
-                else if (operator === '*') calculated = leftNumber * rightNumber
-                else if (operator === '/') calculated = leftNumber / rightNumber
-                else calculated = leftNumber % rightNumber
-                result = String(calculated)
-              }
-            }
-          }
-          return {
-            explanation: `Calculates ${expression} and stores the value in ${variable}.`,
-            visual: `<span class="intro-visual-calculation">${escapeHtml(expression)} → ${escapeHtml(result)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">${escapeHtml(variable)}</span>`,
-          }
-        }
-        return {
-          explanation: `Stores the value from ${expression} inside the ${variable} variable.`,
-          visual: `<span class="intro-visual-value">${escapeHtml(expression)}</span><span class="intro-visual-arrow">→</span><span class="intro-visual-memory">${escapeHtml(variable)}</span>`,
-        }
-      }
-    }
-    if (/int|float|double|char|string|bool|var|let|const/.test(lower)) {
-      const match = trimmed.match(/\b([A-Za-z_]\w*)\b\s*(?:=|[;,])/)
-      const variable = match?.[1] || 'variable'
-      return {
-        explanation: `Creates a ${variable} variable and allocates space to store its value.`,
-        visual: `<span class="intro-visual-memory">${escapeHtml(variable)}<small>empty</small></span><span class="intro-visual-caption">memory box</span>`,
-      }
-    }
-    if (/return\b/.test(lower)) {
-      return {
-        explanation: 'Returns the function result and exits the current function.',
-        visual: '<span class="intro-visual-pill">function result</span><span class="intro-visual-arrow">←</span><span class="intro-visual-memory">return</span>',
-      }
-    }
-    if (/^\}|^\{/.test(trimmed)) {
-      return {
-        explanation: 'Marks the opening or closing boundary of a code block.',
-        visual: '<span class="intro-visual-caption">Code block boundary</span>',
-      }
-    }
-    return {
-      explanation: 'This statement performs one step of the program in the correct sequence.',
-      visual: '',
-    }
-  }
-
-  function renderLineByLineIntroduction(exp: Experiment) {
-    const key = `${state.language}-${exp.no}`
-    if (state.introLineKey !== key) {
-      state.introLineKey = key
-      state.introLine = 0
-    }
-    const sourceLines = exp.programs[state.language]
-      .split('\n')
-      .map((text, index) => ({ text, number: index + 1 }))
-      .filter(line => line.text.trim().length > 0)
-    state.introLine = Math.max(0, Math.min(state.introLine, sourceLines.length - 1))
-    const selected = sourceLines[state.introLine]
-    const detail = lineExplanation(exp, selected.text)
-    const isFinal = state.introLine === sourceLines.length - 1
-
-    return `<section class="dashboard-card mission-slide intro-line-simulator">
-      <div class="experiment-meta intro-experiment-meta">
-        <span>${String(exp.no).padStart(3,'0')}</span>
-        <div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div>
-      </div>
-      <div class="intro-code-list" aria-label="Source code lines">
-        ${sourceLines.map((line, index) => `<button type="button"
-          class="intro-code-line ${index === state.introLine ? 'selected' : ''}"
-          data-intro-code="${index}"
-          aria-label="Line ${line.number}"
-          aria-pressed="${index === state.introLine ? 'true' : 'false'}">
-          <span class="intro-line-number">${line.number}</span>
-          <pre>${highlightSource(line.text)}</pre>
-        </button>`).join('')}
-      </div>
-      <article class="intro-explanation-box" aria-live="polite">
-        <div class="intro-explanation-heading">
-          <strong>Line ${selected.number}</strong>
-          <span>Line ${state.introLine + 1} of ${sourceLines.length}</span>
-        </div>
-        <div class="intro-code-line selected intro-selected-code" aria-hidden="true">
-          <span class="intro-line-number">${selected.number}</span>
-          <pre>${highlightSource(selected.text)}</pre>
-        </div>
-        <div class="intro-explanation-copy"><span>Explanation</span><p>${detail.explanation}</p></div>
-        <div class="intro-line-progress" aria-label="Line progress"><span style="width:${((state.introLine + 1) / sourceLines.length) * 100}%"></span></div>
-        <div class="intro-line-navigation">
-          <button type="button" class="secondary" id="prevIntroLine" ${state.introLine === 0 ? 'disabled' : ''}>Previous Line</button>
-          <button type="button" class="primary" id="nextIntroLine">${isFinal ? 'Continue' : 'Next Line'}</button>
-        </div>
-      </article>
-    </section>`
-  }
-
-  function renderReferenceCode(exp: Experiment) {
-    if (state.slide === 1) return ''
-    return `<details class="slide-reference-code"><summary>Reference Code · ${state.language}</summary><pre><code>${highlightSource(exp.programs[state.language])}</code></pre></details>`
-  }
-
-  function renderSlideQuickNav() {
-    const labels = ['Mission', 'Algorithm', 'Flowchart', 'Code', 'Quiz']
-    const compactLabels = ['Start', 'Algo', 'Flow', 'Code', 'Quiz']
-    return `<nav class="slide-quick-nav" aria-label="Experiment activities">
-      ${slideSteps.map((step, index) => {
-        const slide = index + 1
-        const complete = step.game ? isGameComplete(step.game) : false
-        return `<button type="button" class="slide-quick-link ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" title="${step.title}" aria-label="${step.title}" aria-current="${state.slide === slide ? 'step' : 'false'}">
-          <span class="quick-label-full">${labels[index]}</span><span class="quick-label-short">${compactLabels[index]}</span>
-        </button>`
-      }).join('')}
-      <label class="slide-language-select"><span class="sr-only">Programming Language</span><select id="slideLanguageSelect" aria-label="Programming Language">${languages.map(language => `<option ${language === state.language ? 'selected' : ''}>${language}</option>`).join('')}</select></label>
-    </nav>`
-  }
-
-  function renderSlideFlow(exp: Experiment) {
-    const step = slideSteps[state.slide - 1] || slideSteps[0]
-    state.game = step.game || 'algorithm'
-    const content = step.game ? renderGame(exp) : renderMissionSlide(exp)
-    return `<div class="slide-layout">
-      ${renderSlideQuickNav()}
-      <div class="slide-main">
-        <div class="slide-main-heading"><div><span class="eyebrow">EXPERIMENT ${String(exp.no).padStart(3, '0')} · SLIDE ${state.slide} OF ${slideSteps.length}</span><h2>${step.title}</h2></div>
-          <div class="slide-progress-dots" aria-label="Slide ${state.slide} of ${slideSteps.length}">${slideSteps.map((_, index) => `<span class="${index + 1 === state.slide ? 'active' : index + 1 < state.slide ? 'visited' : ''}"></span>`).join('')}</div>
-        </div>
-        <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
-        ${renderReferenceCode(exp)}
-        <div class="slide-navigation"><button class="secondary" id="prevSlide" ${state.slide === 1 ? 'disabled' : ''}>Previous Slide</button><span>Slide ${state.slide} of ${slideSteps.length}</span><button class="primary" id="nextSlide" ${state.slide === slideSteps.length ? 'disabled' : ''}>${state.slide === 1 ? 'Start Algorithm' : 'Next Slide'}</button></div>
-        <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === experiments.length ? 'disabled' : ''}>Next Experiment</button></div>
-      </div>
-    </div>`
-  }
-
-  function goToSlide(slide: number) {
-    if (!Number.isInteger(slide) || slide < 1 || slide > slideSteps.length) return
-    const step = slideSteps[slide - 1]
-    state.slideDirection = slide >= state.slide ? 'forward' : 'backward'
-    state.slide = slide
-    state.game = step.game || 'algorithm'
-    if (step.game && isGameComplete(step.game)) delete state.attempts[key()]
-    state.nav = 'games'
-    render()
-  }
-
-  function render() {
-    const exp = experiments[state.experiment - 1]
-    let page = ''
-    if (state.nav === 'home') page = renderHome()
-    else if (state.nav === 'profile') page = renderProfile()
-    else if (state.nav === 'awards') page = renderAwards()
-    else if (state.nav === 'battle') page = renderBattle()
-    else page = renderSlideFlow(exp)
-    document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
-      ${renderHeader()}
-      ${renderStats()}
-      ${renderSelects()}
-      ${state.nav === 'games' && state.view !== 'mobile' ? `<div class="experiment-strip"><label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label></div>` : ''}
-      ${renderNav()}
-      ${page}
-      <footer>Designed by Dr. Vivek Tiwari</footer>
-    </main>
-    ${renderMobilePicker()}
-    ${state.offline ? '<div class="offline-indicator">Offline mode</div>' : ''}`
-    document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
-    document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
-    bindEvents()
-  }
-
-  function completeGame() {
-    if (isGameComplete(state.game)) return
-    progress.completed[state.language] ||= {}
-    progress.completed[state.language][state.experiment] ||= {}
-    progress.completed[state.language][state.experiment][state.game] = true
-    progress.xp[state.language] = (progress.xp[state.language] || 0) + 20
-    save()
-  }
-
-  function restartCurrentActivity() {
-    delete state.attempts[key()]
-    render()
-  }
-
-  function bindEvents() {
-    document.querySelector('#startBattleBtn')?.addEventListener('click', () => {
-      startBattle()
-      render()
-    })
-    document.querySelector('#battleAgainBtn')?.addEventListener('click', () => {
-      stopBattleTimers()
-      state.battle.active = false
-      state.battle.complete = false
-      render()
-    })
-    document.querySelector('#exitBattleBtn')?.addEventListener('click', () => {
-      stopBattleTimers()
-      state.battle.active = false
-      state.battle.timerRunning = false
-      state.battle.complete = false
-      render()
-    })
-    document.querySelector('#nextBattleStepBtn')?.addEventListener('click', () => {
-      stopBattleTimers()
-      advanceBattleRound()
-    })
-    document.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => {
-      state.view = (el as HTMLElement).dataset.view as 'website' | 'mobile'
-      state.mobilePickerOpen = false
-      render()
-    }))
-    document.querySelector('#mobileSelectionSummary')?.addEventListener('click', () => {
-      state.mobilePickerOpen = true
-      render()
-    })
-    document.querySelector('#mobilePickerClose')?.addEventListener('click', () => {
-      state.mobilePickerOpen = false
-      render()
-    })
-    document.querySelector('#mobilePickerDone')?.addEventListener('click', () => {
-      state.mobilePickerOpen = false
-      render()
-    })
-    document.querySelector('.mobile-picker-backdrop')?.addEventListener('click', event => {
-      if ((event.target as Element).classList.contains('mobile-picker-backdrop')) {
-        state.mobilePickerOpen = false
-        render()
-      }
-    })
-    document.querySelectorAll('[data-mobile-experiment]').forEach(el => el.addEventListener('click', () => {
-      state.experiment = Number((el as HTMLElement).dataset.mobileExperiment)
-      state.game = 'algorithm'
-      state.slide = 1
-      state.attempts = {}
-      state.introLine = 0
-      state.introLineKey = ''
-      state.mobilePickerOpen = false
-      render()
-    }))
-    document.querySelectorAll('[data-mobile-chapter]').forEach(el => el.addEventListener('click', () => {
-      state.mobilePickerOpen = false
-      render()
-    }))
-    document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => {
-      const nextNav = (el as HTMLElement).dataset.nav!
-      if (nextNav !== 'battle' && state.battle.active) stopBattleTimers()
-      state.nav = nextNav
-      render()
-    }))
-    document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
-      state.experiment = Number((el as HTMLElement).dataset.exp)
-      state.nav = 'games'
-      state.slide = 1
-      state.game = 'algorithm'
-      state.introLine = 0
-      state.introLineKey = ''
-      render()
-    }))
-    document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
-      goToSlide(Number((el as HTMLElement).dataset.slide))
-    }))
-    document.querySelector('#restartActivityBtn')?.addEventListener('click', restartCurrentActivity)
-    document.querySelectorAll('[data-flow-view]').forEach(el => el.addEventListener('click', () => {
-      const wrapper = document.querySelector('.flowchart-scroll')
-      if (!wrapper) return
-      const view = (el as HTMLElement).dataset.flowView
-      wrapper.classList.toggle('fit-view', view === 'fit')
-      wrapper.classList.toggle('full-view', view === 'full')
-      document.querySelectorAll('[data-flow-view]').forEach(button => button.classList.toggle('active', button === el))
-    }))
-
-    document.querySelector('#slideLanguageSelect')?.addEventListener('change', (e) => {
-      state.language = (e.target as HTMLSelectElement).value as Language
-      state.introLine = 0
-      state.introLineKey = ''
-      render()
-    })
-    document.querySelectorAll<HTMLSelectElement>('[data-appearance]').forEach(select => select.addEventListener('change', () => {
-      if (select.dataset.appearance === 'theme') {
-        state.colorTheme = select.value as ColorTheme
-        localStorage.setItem('codeWithVivekTheme', state.colorTheme)
-      } else {
-        state.layoutDensity = select.value as LayoutDensity
-        localStorage.setItem('codeWithVivekLayout', state.layoutDensity)
-      }
-      render()
-    }))
-    document.querySelector('#experimentSelect')?.addEventListener('change', (e) => {
-      state.experiment = Number((e.target as HTMLSelectElement).value)
-      state.game = 'algorithm'
-      state.slide = 1
-      state.attempts = {}
-      state.introLine = 0
-      state.introLineKey = ''
-      render()
-    })
-    document.querySelector('#difficultySelect')?.addEventListener('change', (e) => {
-      progress.difficulty[state.language][state.game] = (e.target as HTMLSelectElement).value as 'Easy' | 'Medium' | 'Hard'
-      delete state.attempts[key()]
-      save()
-      render()
-    })
-    document.querySelector('#mistakeSelect')?.addEventListener('change', (e) => {
-      progress.mistakes[state.language][state.game] = Number((e.target as HTMLSelectElement).value)
-      delete state.attempts[key()]
-      save()
-      render()
-    })
-
-    const attempt = ensureAttempt()
-    const codeEditor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
-    const resizeCodeEditor = () => {
-      if (!codeEditor) return
-      codeEditor.rows = Math.min(20, Math.max(1, codeEditor.value.split('\n').length))
-      codeEditor.style.height = 'auto'
-      codeEditor.style.height = `${Math.min(codeEditor.scrollHeight, Math.max(160, window.innerHeight * 0.6))}px`
-    }
-    if (codeEditor) {
-      resizeCodeEditor()
-      codeEditor.addEventListener('input', () => {
-        attempt.editedSource = codeEditor.value
-        resizeCodeEditor()
-      })
-    }
-    document.querySelector<HTMLButtonElement>('#resetCodeBtn')?.addEventListener('click', () => {
-      const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
-      if (editor) {
-        editor.value = experiments[state.experiment - 1].programs[state.language]
-        resizeCodeEditor()
-      }
-      attempt.editedSource = undefined
-      const status = document.querySelector<HTMLElement>('#codeRunStatus')
-      if (status) {
-        status.dataset.state = 'idle'
-        status.textContent = 'Original program restored. Select Run Code to execute it.'
-      }
-    })
-    document.querySelector<HTMLButtonElement>('#runCodeBtn')?.addEventListener('click', async event => {
-      const button = event.currentTarget as HTMLButtonElement
-      const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
-      const input = document.querySelector<HTMLTextAreaElement>('#codeRunInput')
-      const status = document.querySelector<HTMLElement>('#codeRunStatus')
-      const resetButton = document.querySelector<HTMLButtonElement>('#resetCodeBtn')
-      if (!editor || !status) return
-
-      button.disabled = true
-      editor.disabled = true
-      if (input) input.disabled = true
-      if (resetButton) resetButton.disabled = true
-      button.textContent = 'Running…'
-      status.dataset.state = 'running'
-      status.textContent = 'Sending program to Judge0…'
-      const controller = new AbortController()
-      const timeout = window.setTimeout(() => controller.abort(), 30000)
-      try {
-        const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            language_id: judge0LanguageIds[state.language],
-            source_code: editor.value,
-            stdin: input?.value || '',
-            cpu_time_limit: 2,
-            wall_time_limit: 5,
-            memory_limit: 128000,
-            max_file_size: 1024,
-            enable_network: false,
-          }),
-        })
-        const result = await response.json() as Judge0Result
-        if (!response.ok) throw new Error(result.message || `Compiler request failed (${response.status}).`)
-
-        const resultParts = [
-          result.compile_output ? `Compiler output:\n${result.compile_output.trim()}` : '',
-          result.stdout ? `Program output:\n${result.stdout.trimEnd()}` : '',
-          result.stderr ? `Error output:\n${result.stderr.trim()}` : '',
-          result.message || '',
-        ].filter(Boolean)
-        const runStatus = result.status?.description || 'Execution finished'
-        status.dataset.state = runStatus === 'Accepted' ? 'success' : 'error'
-        status.textContent = `${runStatus}${result.time ? ` · ${result.time}s` : ''}\n\n${resultParts.join('\n\n') || '(No output)'}`
-      } catch (error) {
-        status.dataset.state = 'error'
-        status.textContent = error instanceof DOMException && error.name === 'AbortError'
-          ? 'Run failed: the compiler request timed out. Please try again.'
-          : `Run failed: ${error instanceof Error ? error.message : 'The compiler could not run this program.'}`
-      } finally {
-        window.clearTimeout(timeout)
-        button.disabled = false
-        editor.disabled = false
-        if (input) input.disabled = false
-        if (resetButton) resetButton.disabled = false
-        button.textContent = 'Run Code'
-      }
-    })
-    document.querySelectorAll('[data-block]').forEach(el => {
-      const block = el as HTMLElement
-      block.addEventListener('click', () => placeBlock(block.dataset.block!))
-      block.addEventListener('dragstart', e => (e as DragEvent).dataTransfer?.setData('text/plain', block.dataset.block!))
-    })
-    const flowchartScroll = document.querySelector('.flowchart-scroll')
-    if (flowchartScroll) {
-      flowchartScroll.addEventListener('dragover', e => {
-        if ((e.target as Element).closest('[data-slot]')) e.preventDefault()
-      })
-      flowchartScroll.addEventListener('drop', e => {
-        const slot = (e.target as Element).closest('[data-slot]')
-        if (!slot) return
-        e.preventDefault()
-        const id = (e as DragEvent).dataTransfer?.getData('text/plain')
-        if (id) placeBlock(id)
-      })
-    } else {
-      document.querySelectorAll('[data-slot]').forEach(el => {
-        el.addEventListener('dragover', e => e.preventDefault())
-        el.addEventListener('drop', e => {
-          e.preventDefault()
-          const id = (e as DragEvent).dataTransfer?.getData('text/plain')
-          if (id) placeBlock(id)
-        })
-      })
-    }
-
-    document.querySelectorAll('[data-answer]').forEach(el => el.addEventListener('click', () => answerQuiz(Number((el as HTMLElement).dataset.answer))))
-
-    document.querySelector('#hintBtn')?.addEventListener('click', () => {
-      const exp = experiments[state.experiment - 1]
-      let hint = 'Place the next block in the first empty slot.'
-      if (state.game === 'code') {
-        const fragments = codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
-        hint = `The next code block is: ${fragments[attempt.answer.length]?.label || 'all code blocks are placed'}`
-      }
-      if (state.game === 'flowchart') hint = `Next operation: ${makeFlowchart(exp.no - 1).nodes[attempt.answer.length]?.label || 'all operations are placed'}`
-      if (state.game === 'algorithm') hint = `The next algorithm step is: ${exp.algorithm.filter(isPlayableText)[attempt.answer.length]}`
-      if (state.game === 'quiz') {
-        return
-      }
-      const feedback = document.querySelector('#gameFeedback')
-      if (feedback) feedback.textContent = `Hint: ${hint}`
-    })
-
-    document.querySelector('#prevSlide')?.addEventListener('click', () => goToSlide(state.slide - 1))
-    document.querySelector('#nextSlide')?.addEventListener('click', () => goToSlide(state.slide + 1))
-    document.querySelectorAll('[data-intro-code]').forEach(el => el.addEventListener('click', () => {
-      state.introLine = Number((el as HTMLElement).dataset.introCode)
-      render()
-    }))
-    document.querySelector('#prevIntroLine')?.addEventListener('click', () => {
-      state.introLine = Math.max(0, state.introLine - 1)
-      render()
-    })
-    document.querySelector('#nextIntroLine')?.addEventListener('click', () => {
-      const exp = experiments[state.experiment - 1]
-      const sourceLines = exp.programs[state.language].split('\n').filter(line => line.trim().length > 0)
-      if (state.introLine >= sourceLines.length - 1) {
-        goToSlide(Math.min(slideSteps.length, state.slide + 1))
-      } else {
-        state.introLine++
-        render()
-      }
-    })
-    requestAnimationFrame(() => {
-      document.querySelector('[data-intro-code].selected')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    })
-    document.querySelector('#prevExp')?.addEventListener('click', () => {
-      if (state.experiment > 1) {
-        state.experiment--
-        state.slide = 1
-        state.game = 'algorithm'
-        state.introLine = 0
-        state.introLineKey = ''
-        render()
-      }
-    })
-    document.querySelector('#nextExp')?.addEventListener('click', () => {
-      if (state.experiment < experiments.length) {
-        state.experiment++
-        state.slide = 1
-        state.game = 'algorithm'
-        state.introLine = 0
-        state.introLineKey = ''
-        render()
-      }
-    })
-    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
-
-    document.querySelector('#saveProfile')?.addEventListener('click', () => {
-      progress.profile.name = (document.querySelector('#profileName') as HTMLInputElement).value
-      progress.profile.enrollment = (document.querySelector('#profileEnrollment') as HTMLInputElement).value
-      progress.profile.institution = (document.querySelector('#profileInstitution') as HTMLInputElement).value
-      save()
-      const btn = document.querySelector('#saveProfile') as HTMLButtonElement
-      btn.textContent = 'Saved'
-    })
-
-    document.querySelector('#installApp')?.addEventListener('click', async () => {
-      if (state.installPrompt) {
-        state.installPrompt.prompt()
-        await state.installPrompt.userChoice
-        state.installPrompt = null
-      } else if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-        alert('In Safari, tap Share, then Add to Home Screen.')
-      } else {
-        alert('Install from your browser menu. The app is ready for installation.')
-      }
-    })
-    document.querySelector('#apkBtn')?.addEventListener('click', () => alert('Android APK is coming soon. Configure a real APK build before enabling download.'))
-  }
-
-  function placeBlock(id: string) {
-    if (state.game === 'quiz') return
-    if (state.nav === 'battle' && state.battle.battleTurn !== 'player') return
-    const attempt = ensureAttempt()
-    const exp = experiments[state.experiment - 1]
-    const limit = progress.mistakes[state.language][state.game]
-    if (attempt.complete || attempt.mistakes >= limit) return
-    const item = attempt.available.find((x: any) => x.id === id)
-    if (!item) return
-    const flowNodes = state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes : undefined
-    const codeFragments = state.game === 'code'
-      ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
-      : undefined
-    const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
-      : state.game === 'flowchart' ? flowNodes!.map(node => node.label)
-      : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
-      : []
-    const expectedIndex = state.nav === 'battle' ? state.battle.sharedMoves.length : attempt.answer.length
-    const expected = base[expectedIndex]
-    const correct = state.game === 'flowchart'
-      ? item.node?.id === flowNodes?.[expectedIndex]?.id
-      : state.game === 'code'
-        ? item.id === `${key()}-${expectedIndex}`
-        : item.text === expected
-    if (correct) {
-      attempt.lastIncorrectId = undefined
-      item.placed = true
-      attempt.available = attempt.available.filter((x: any) => x.id !== id)
-      attempt.answer.push(item)
-      if (state.nav === 'battle') {
-        state.battle.sharedMoves.push({ owner: 'P', text: item.text })
-        state.battle.battleTurn = 'computer'
-        const playerProgress = Math.round(attempt.answer.length / base.length * 100)
-        attempt.playerProgress = playerProgress
-        if (state.battle.sharedMoves.length >= base.length) resolveBattleSequence()
-        else scheduleComputerMove()
-      }
-      if (attempt.answer.length === base.length) {
-        if (state.game === 'code') {
-          const reconstructed = attempt.answer.map((block: any) => block.source || '').join('')
-          if (reconstructed !== exp.programs[state.language]) {
-            attempt.error = 'The reconstructed program does not match the canonical source. Restart this attempt and report this issue.'
-          } else {
-            attempt.reconstructedSource = reconstructed
-            attempt.complete = true
-            completeGame()
-          }
-        } else {
-          attempt.complete = true
-          completeGame()
-        }
-      }
-    } else {
-      attempt.mistakes++
-      attempt.lastIncorrectId = id
-      attempt.incorrectIds.push(id)
-    }
-    save()
-    render()
-  }
-
-  function answerQuiz(answer: number) {
-    const attempt = ensureAttempt()
-    if (attempt.complete) return
-    const quiz = makeQuiz(state.experiment - 1, state.language)
-    const q = quiz[attempt.quizIndex]
-    if (answer === q.answer) {
-      const btn = document.querySelector(`[data-answer="${answer}"]`) as HTMLElement
-      if (btn) btn.classList.add('correct')
-      setTimeout(() => {
-        attempt.quizIndex++
-        if (attempt.quizIndex >= quiz.length) {
-          attempt.complete = true
-          completeGame()
-        }
-        save()
-        render()
-      }, 650)
-    } else {
-      attempt.mistakes++
-      const btn = document.querySelector(`[data-answer="${answer}"]`) as HTMLElement
-      if (btn) btn.classList.add('incorrect')
-      save()
-    }
-  }
-
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault()
-    state.installPrompt = event
-  })
-  window.addEventListener('appinstalled', () => {
-    state.installPrompt = null
-    render()
-  })
-  window.addEventListener('online', () => { state.offline = false; render() })
-  window.addEventListener('offline', () => { state.offline = true; render() })
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'))
-  }
-
+  saveState()
   render()
+}
+
+function bind(task: WebTask) {
+  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.addEventListener('click', () => {
+    state.tab = button.dataset.tab as Tab
+    render()
+  }))
+  document.querySelector<HTMLSelectElement>('#levelSelect')?.addEventListener('change', event => {
+    state.levelId = Number((event.target as HTMLSelectElement).value)
+    const level = levels.find(item => item.id === state.levelId)!
+    state.chapterId = level.chapters[0].id
+    const firstTaskId = `${level.id}-${state.chapterId}-1`
+    state.taskId = firstTaskId
+    state.line = 0
+    render()
+  })
+  document.querySelector<HTMLSelectElement>('#chapterSelect')?.addEventListener('change', event => {
+    state.chapterId = Number((event.target as HTMLSelectElement).value)
+    state.taskId = `${state.levelId}-${state.chapterId}-1`
+    state.line = 0
+    render()
+  })
+  document.querySelector<HTMLSelectElement>('#taskSelect')?.addEventListener('change', event => {
+    state.taskId = (event.target as HTMLSelectElement).value
+    state.line = 0
+    render()
+  })
+  document.querySelector('#themeButton')?.addEventListener('click', () => {
+    const menu = document.querySelector<HTMLElement>('#themeMenu')!
+    menu.hidden = !menu.hidden
+  })
+  document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach(button => button.addEventListener('click', () => {
+    state.theme = button.dataset.theme as Theme
+    render()
+  }))
+  document.querySelector('#androidButton')?.addEventListener('click', () => {
+    const apk = document.querySelector<HTMLAnchorElement>('link[rel="android-apk"]')
+    if (apk) window.open(apk.href, '_blank')
+  })
+  document.querySelector('#prevTask')?.addEventListener('click', () => moveTask(-1))
+  document.querySelector('#nextTask')?.addEventListener('click', () => moveTask(1))
+  document.querySelectorAll<HTMLButtonElement>('[data-line]').forEach(button => button.addEventListener('click', () => {
+    state.line = Number(button.dataset.line)
+    render()
+  }))
+  document.querySelector('#prevLine')?.addEventListener('click', () => { state.line = Math.max(0, state.line - 1); render() })
+  document.querySelector('#nextLine')?.addEventListener('click', () => { state.line = Math.min(task.source.split('\n').length - 1, state.line + 1); render() })
+  document.querySelectorAll<HTMLButtonElement>('[data-stage]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-stage]').forEach(item => item.classList.remove('active'))
+    button.classList.add('active')
+    document.querySelector('#stagePreview')!.innerHTML = visualPreview(task, button.dataset.stage!)
+  }))
+  document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-experiment]').forEach(control => control.addEventListener('input', () => {
+    const values = state.experimentValues[task.id] || {}
+    values[control.dataset.experiment!] = (control as HTMLInputElement).value
+    state.experimentValues[task.id] = values
+    saveState()
+    const preview = document.querySelector<HTMLIFrameElement>('.experiment-layout iframe')
+    if (preview) preview.srcdoc = taskSourceFromExperiment(task)
+  }))
+  document.querySelector('#resetExperiment')?.addEventListener('click', () => {
+    delete state.experimentValues[task.id]
+    render()
+  })
+  document.querySelectorAll<HTMLButtonElement>('[data-block]').forEach(button => {
+    button.addEventListener('click', () => placeBlock(task, button.dataset.block!))
+    button.addEventListener('dragstart', event => (event as DragEvent).dataTransfer?.setData('text/plain', button.dataset.block!))
+  })
+  document.querySelectorAll<HTMLElement>('[data-slot]').forEach(slot => {
+    slot.addEventListener('dragover', event => event.preventDefault())
+  })
+  document.querySelectorAll<HTMLElement>('[data-slot]').forEach(slot => slot.addEventListener('drop', event => {
+    event.preventDefault()
+    const blockId = (event as DragEvent).dataTransfer?.getData('text/plain')
+    if (blockId) placeBlock(task, blockId)
+  }))
+  document.querySelector('#hintButton')?.addEventListener('click', () => {
+    const challenge = ensureChallenge(task)
+    const position = challenge.accepted.length
+    document.querySelector('#hintText')!.textContent = task.hints[Math.min(position, task.hints.length - 1)]
+  })
+  document.querySelector('#restartChallenge')?.addEventListener('click', () => {
+    state.challenge[task.id] = { accepted: [], lives: 5, mistakes: 0, score: 0, completed: false, editedCode: task.source }
+    render()
+  })
+  document.querySelector('#runCode')?.addEventListener('click', runEditedCode)
+  document.querySelector('#resetCode')?.addEventListener('click', () => {
+    const challenge = ensureChallenge(task)
+    challenge.editedCode = task.source
+    const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+    if (editor) editor.value = challenge.editedCode
+    saveState()
+  })
+  document.querySelector('#copyCode')?.addEventListener('click', () => {
+    const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+    if (editor) navigator.clipboard.writeText(editor.value)
+  })
+  document.querySelector('#downloadCode')?.addEventListener('click', () => {
+    const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+    if (!editor) return
+    const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/html' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${task.title.replace(/\s+/g,'-').toLowerCase()}.html`
+    link.click()
+    URL.revokeObjectURL(url)
+  })
+  document.querySelector<HTMLTextAreaElement>('#codeEditor')?.addEventListener('input', event => {
+    const challenge = ensureChallenge(task)
+    challenge.editedCode = (event.target as HTMLTextAreaElement).value
+    saveState()
+  })
+  document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach(button => button.addEventListener('click', () => {
+    const answer = Number(button.dataset.answer)
+    const quiz = state.quiz[task.id] || { answers: [], completed: false }
+    const question = task.quiz[quiz.answers.length]
+    quiz.answers.push(answer)
+    state.quiz[task.id] = quiz
+    saveState()
+    document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach(option => option.disabled = true)
+    button.classList.add(answer === question.answer ? 'correct' : 'incorrect')
+    const correctButton = document.querySelector<HTMLButtonElement>(`[data-answer="${question.answer}"]`)
+    correctButton?.classList.add('correct')
+    const panel = document.querySelector('.quiz-panel')!
+    panel.insertAdjacentHTML('beforeend', `<div class="quiz-explanation">${answer === question.answer ? 'Correct!' : 'Incorrect.'} ${escapeHtml(question.explanation)}<button id="nextQuiz" class="primary">Next Question</button></div>`)
+    document.querySelector('#nextQuiz')?.addEventListener('click', () => render())
+  }))
+  document.querySelector('#retryQuiz')?.addEventListener('click', () => {
+    state.quiz[task.id] = { answers: [], completed: false }
+    render()
+  })
+}
+
+function runEditedCode() {
+  const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+  if (!editor) return
+  const preview = document.querySelector<HTMLIFrameElement>('.code-panel')
+  const old = document.querySelector('.edited-preview')
+  old?.remove()
+  const iframe = document.createElement('iframe')
+  iframe.className = 'edited-preview'
+  iframe.title = 'Edited code preview'
+  iframe.setAttribute('sandbox', 'allow-scripts')
+  iframe.srcdoc = editor.value
+  preview?.appendChild(iframe)
+  const consoleBox = document.querySelector('#console')
+  if (consoleBox) consoleBox.textContent = 'Console ready — JavaScript runs in the sandbox.'
+}
+
+function moveTask(direction: number) {
+  const index = webTasks.findIndex(task => task.id === state.taskId)
+  const next = webTasks[Math.max(0, Math.min(webTasks.length - 1, index + direction))]
+  state.taskId = next.id
+  state.levelId = next.levelId
+  state.chapterId = next.chapterId
+  state.line = 0
+  render()
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => undefined))
+}
+
+render()
