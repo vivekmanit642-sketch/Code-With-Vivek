@@ -504,7 +504,7 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 .battle-participant { display:flex; align-items:center; gap:8px; }
 .battle-avatar { width:38px; height:38px; flex:none; display:grid; place-items:center; border-radius:50%; font-size:14px; font-weight:900; }
 .player-avatar { color:white; background:var(--active); box-shadow:0 0 0 3px rgba(37,99,235,.16); }
-.computer-avatar { color:#172033; background:#FCD34D; box-shadow:0 0 0 3px rgba(252,211,77,.18); }
+.player-two-avatar { color:#172033; background:#FCD34D; box-shadow:0 0 0 3px rgba(252,211,77,.18); }
 .battle-column-heading { min-height:48px; display:flex; align-items:center; gap:8px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--workspace); padding:8px 10px; }
 .battle-column-heading > div { display:grid; gap:1px; }
 .battle-column-heading small { margin-left:auto; color:var(--secondary); font-weight:800; }
@@ -522,14 +522,15 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 .battle-slot-number { width:24px; height:24px; display:grid; place-items:center; border-radius:50%; background:var(--workspace); color:var(--secondary); font-size:11px; }
 .battle-slot-empty { color:var(--secondary); font-size:12px; }
 .battle-shared-slot b { min-width:30px; height:30px; display:grid; place-items:center; border-radius:50%; color:white; font-size:12px; }
-.owner-player { background:var(--active); }
-.owner-computer { background:#CA8A04; }
+.owner-player-one { background:var(--active); }
+.owner-player-two { background:#CA8A04; }
 .battle-congratulations { display:grid; place-items:center; gap:8px; margin:0 20px 12px; border:1px solid var(--correct); border-radius:12px; background:var(--correct-bg); padding:18px; text-align:center; }
 .battle-congratulations h2 { margin:4px 0 0; color:var(--correct); }
 .battle-congratulations p { margin:0 0 6px; color:var(--text); }
 .battle-block-picker { margin:0 20px 12px; border:1px solid var(--border); border-radius:9px; background:var(--workspace); padding:10px; }
 .battle-block-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
 .battle-block { min-height:44px; border:1px solid var(--border); border-radius:8px; color:var(--text); text-align:left; background:var(--available); padding:8px 10px; font-family:Consolas,monospace; font-size:13px; }
+.battle-block.incorrect { color:var(--incorrect); border-color:var(--incorrect); background:var(--incorrect-bg); }
 @keyframes place { from { transform:scale(.96); opacity:.5 } to { transform:scale(1); opacity:1 } }
 @keyframes blink { 50% { opacity:.35 } }
 @keyframes scan { 0% { transform:translateY(10px) } 50% { transform:translateY(85px) } 100% { transform:translateY(10px) } }
