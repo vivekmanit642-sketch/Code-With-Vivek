@@ -875,11 +875,12 @@ const flowchartData: FlowchartDefinition[] = [
       direction = next.length > 3 ? 'Look for code beginning with "' + next.slice(0, Math.min(14, Math.ceil(next.length / 2))) + '…".' : 'Choose the next token that continues the current statement.'
     }
     if (!next) return ''
-    return '<div class="learning-hints" role="status" aria-live="polite">'
-      + '<div class="learning-hint hint-concept"><strong>💡 Hint 1 · Concept</strong><span>' + escapeHtml(stepConcept(context || next)) + '</span></div>'
-      + (level >= 2 ? '<div class="learning-hint hint-direction"><strong>💡 Hint 2 · Direction</strong><span>' + escapeHtml(direction) + '</span></div>' : '')
-      + (level >= 3 ? '<div class="learning-hint hint-answer"><strong>💡 Hint 3 · Correct block</strong><code>' + escapeHtml(next) + '</code></div>' : '')
-      + '</div>'
+    const hint = level === 1
+      ? '<div class="learning-hint hint-concept"><strong>💡 Hint 1/3 · Concept</strong><span>' + escapeHtml(stepConcept(context || next)) + '</span></div>'
+      : level === 2
+        ? '<div class="learning-hint hint-direction"><strong>💡 Hint 2/3 · Direction</strong><span>' + escapeHtml(direction) + '</span></div>'
+        : '<div class="learning-hint hint-answer"><strong>💡 Hint 3/3 · Correct block</strong><code>' + escapeHtml(next) + '</code></div>'
+    return '<div id="activeHintPanel" class="learning-hints" role="status" aria-live="polite" aria-atomic="true">' + hint + '</div>'
   }
 
   function renderModifications(exp: Experiment) {
@@ -901,10 +902,10 @@ const flowchartData: FlowchartDefinition[] = [
         <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(1, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
         ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(1, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(attempt.editedInput ?? exp.inputs.join('\n'))}</textarea></label>` : ''}
       </div>
-      <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">Restore Code</button></div>
       ${renderModifications(exp)}
+      <div class="editor-output"><h4>Output</h4><div class="code-run-status" id="codeRunStatus" data-state="${attempt.outputState || 'idle'}" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(attempt.outputText || 'Select Run Edited Code to see the output.')}</div></div>
+      <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">↻ Restore Code</button></div>
       <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
-      <div class="code-run-status" id="codeRunStatus" data-state="idle" role="status" aria-live="polite">Edit your code or input, then select Run Code.</div>
     </section>`
   }
 
@@ -947,7 +948,7 @@ const flowchartData: FlowchartDefinition[] = [
       ${state.game === 'quiz' ? `<div class="progress-track"><span style="width:${progressPercent}%"></span></div>${renderQuiz(attempt)}<div class="game-controls"><button class="secondary" id="restartActivityBtn">Restart</button></div>` : `
         <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
           <button type="button" class="secondary" id="restartActivityBtn">↻ Reset</button>
-          <button type="button" class="secondary" id="hintBtn" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>${attempt.hintLevel === 3 ? 'Hide hints' : '💡 Hint' + (attempt.hintLevel ? ' ' + (attempt.hintLevel + 1) + '/3' : '')}</button>
+          <button type="button" class="secondary hint-action" id="hintBtn" aria-label="Show next hint level" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>💡 Hint ${attempt.hintLevel || 1}/3</button>
           <button type="button" class="primary arrangement-run" id="runArrangementBtn" ${attempt.complete ? '' : 'disabled'}>▶ Run</button></div></div>
         <div class="progress-track arrangement-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${attempt.answer.length}" aria-valuemax="${base.length}"><span style="width:${progressPercent}%"></span></div>
         ${renderHintPanel(attempt, exp)}
@@ -1152,12 +1153,13 @@ const flowchartData: FlowchartDefinition[] = [
   function renderSlideQuickNav() {
     const labels = ['Algorithm', 'Flowchart', 'Code', 'Learn', 'Quiz']
     const compactLabels = ['Algo', 'Flow', 'Code', 'Learn', 'Quiz']
+    const icons = ['☷', '◇', '&lt;/&gt;', '▤', '?']
     return `<nav class="slide-quick-nav" aria-label="Experiment activities">
       ${slideSteps.map((step, index) => {
         const slide = index + 1
         const complete = step.game ? isGameComplete(step.game) : false
         return `<button type="button" class="slide-quick-link ${state.slide === slide ? 'active' : ''} ${complete ? 'complete' : ''}" data-slide="${slide}" title="${step.title}" aria-label="${step.title}" aria-current="${state.slide === slide ? 'step' : 'false'}">
-          <span class="quick-label-full">${labels[index]}</span><span class="quick-label-short">${compactLabels[index]}</span>
+          <span class="quick-nav-icon" aria-hidden="true">${icons[index]}</span><span class="quick-label-full">${labels[index]}</span><span class="quick-label-short">${compactLabels[index]}</span>${complete ? '<span class="quick-complete-mark" aria-hidden="true">✓</span>' : ''}
         </button>`
       }).join('')}
       <label class="slide-language-select"><span class="sr-only">Programming Language</span><select id="slideLanguageSelect" aria-label="Programming Language">${languages.map(language => `<option ${language === state.language ? 'selected' : ''}>${language}</option>`).join('')}</select></label>
@@ -1176,8 +1178,8 @@ const flowchartData: FlowchartDefinition[] = [
         </div>
         <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
         ${renderReferenceCode(exp)}
-        <div class="slide-navigation"><button class="secondary" id="prevSlide" ${state.slide === 1 ? 'disabled' : ''}>Previous Slide</button><span>Slide ${state.slide} of ${slideSteps.length}</span><button class="primary" id="nextSlide" ${state.slide === slideSteps.length ? 'disabled' : ''}>Next Slide</button></div>
-        <div class="experiment-nav"><button class="secondary" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>Previous Experiment</button><button class="primary" id="nextExp" ${exp.no === experiments.length ? 'disabled' : ''}>Next Experiment</button></div>
+        <div class="slide-navigation" aria-label="Slide navigation"><button class="secondary nav-previous" id="prevSlide" aria-label="Previous Slide" ${state.slide === 1 ? 'disabled' : ''}><span aria-hidden="true">←</span> Previous</button><span class="slide-number" aria-label="Slide ${state.slide} of ${slideSteps.length}">${state.slide} / ${slideSteps.length}</span><button class="primary nav-next" id="nextSlide" aria-label="Next Slide" ${state.slide === slideSteps.length ? 'disabled' : ''}>Next <span aria-hidden="true">→</span></button></div>
+        <div class="experiment-nav" aria-label="Experiment navigation"><button class="secondary nav-previous" id="prevExp" ${exp.no === 1 ? 'disabled' : ''}>← Previous Experiment</button><button class="primary nav-next-experiment" id="nextExp" ${exp.no === experiments.length ? 'disabled' : ''}>Next Experiment →</button></div>
       </div>
     </div>`
   }
@@ -1191,6 +1193,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (step.game && isGameComplete(step.game)) delete state.attempts[key()]
     state.nav = 'games'
     render()
+    requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
 
   function render() {
@@ -1370,6 +1373,12 @@ const flowchartData: FlowchartDefinition[] = [
       }
     })
     const codeEditor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
+    const setEditorOutput = (stateName: string, message: string) => {
+      attempt.outputState = stateName
+      attempt.outputText = message
+      const status = document.querySelector<HTMLElement>('#codeRunStatus')
+      if (status && state.nav === 'games' && state.attempts[key()] === attempt) { status.dataset.state = stateName; status.textContent = message }
+    }
     const resizeCodeEditor = () => {
       if (!codeEditor) return
       codeEditor.rows = Math.min(20, Math.max(1, codeEditor.value.split('\n').length))
@@ -1381,16 +1390,14 @@ const flowchartData: FlowchartDefinition[] = [
       codeEditor.addEventListener('input', () => {
         attempt.editedSource = codeEditor.value
         document.querySelectorAll('.modification-choice').forEach(button => button.classList.remove('applied'))
-        const status = document.querySelector<HTMLElement>('#codeRunStatus')
-        if (status) { status.dataset.state = 'idle'; status.textContent = 'Code edited. Run Code to see the updated output.' }
+        setEditorOutput('idle', 'Code edited. Run Edited Code to see the updated output.')
         resizeCodeEditor()
       })
     }
     const codeRunInput = document.querySelector<HTMLTextAreaElement>('#codeRunInput')
     codeRunInput?.addEventListener('input', () => {
       attempt.editedInput = codeRunInput.value
-      const status = document.querySelector<HTMLElement>('#codeRunStatus')
-      if (status) { status.dataset.state = 'idle'; status.textContent = 'Input edited. Run Code to see the updated output.' }
+      setEditorOutput('idle', 'Input edited. Run Edited Code to see the updated output.')
     })
     document.querySelectorAll<HTMLButtonElement>('[data-modification]').forEach(button => button.addEventListener('click', () => {
       if (!codeEditor || codeEditor.disabled) return
@@ -1414,11 +1421,7 @@ const flowchartData: FlowchartDefinition[] = [
       codeEditor.focus({ preventScroll: true })
       codeEditor.setSelectionRange(modified.start, modified.end)
       message.textContent = '✓ Applied: ' + choice.label + '. Changed code is selected.'
-      const status = document.querySelector<HTMLElement>('#codeRunStatus')
-      if (status) {
-        status.dataset.state = 'idle'
-        status.textContent = 'Code modified. Select Run Code to execute the new version.'
-      }
+      setEditorOutput('idle', 'Code modified. Select Run Edited Code to execute the new version.')
     }))
     document.querySelector<HTMLButtonElement>('#resetCodeBtn')?.addEventListener('click', () => {
       const editor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
@@ -1432,11 +1435,7 @@ const flowchartData: FlowchartDefinition[] = [
       document.querySelectorAll('.modification-choice').forEach(button => button.classList.remove('applied'))
       const message = document.querySelector('#modificationStatus')
       if (message) message.textContent = 'Select a suggestion to edit the code, then Run Code.'
-      const status = document.querySelector<HTMLElement>('#codeRunStatus')
-      if (status) {
-        status.dataset.state = 'idle'
-        status.textContent = 'Original program restored. Select Run Code to execute it.'
-      }
+      setEditorOutput('idle', 'Original program restored. Select Run Edited Code to execute it.')
     })
     document.querySelector<HTMLButtonElement>('#runCodeBtn')?.addEventListener('click', async event => {
       const button = event.currentTarget as HTMLButtonElement
@@ -1454,8 +1453,7 @@ const flowchartData: FlowchartDefinition[] = [
       const modificationButtons = document.querySelectorAll<HTMLButtonElement>('[data-modification]')
       modificationButtons.forEach(item => item.disabled = true)
       button.textContent = 'Running…'
-      status.dataset.state = 'running'
-      status.textContent = 'Sending program to Judge0…'
+      setEditorOutput('running', 'Sending program to Judge0…')
       const controller = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 30000)
       try {
@@ -1484,13 +1482,11 @@ const flowchartData: FlowchartDefinition[] = [
           result.message || '',
         ].filter(Boolean)
         const runStatus = result.status?.description || 'Execution finished'
-        status.dataset.state = runStatus === 'Accepted' ? 'success' : 'error'
-        status.textContent = `${runStatus}${result.time ? ` · ${result.time}s` : ''}\n\n${resultParts.join('\n\n') || '(No output)'}`
+        setEditorOutput(runStatus === 'Accepted' ? 'success' : 'error', `${runStatus === 'Accepted' ? '✓ ' : ''}${runStatus}${result.time ? ` · ${result.time}s` : ''}\n\n${resultParts.join('\n\n') || '(No output)'}`)
       } catch (error) {
-        status.dataset.state = 'error'
-        status.textContent = error instanceof DOMException && error.name === 'AbortError'
+        setEditorOutput('error', error instanceof DOMException && error.name === 'AbortError'
           ? 'Run failed: the compiler request timed out. Please try again.'
-          : `Run failed: ${error instanceof Error ? error.message : 'The compiler could not run this program.'}`
+          : `Run failed: ${error instanceof Error ? error.message : 'The compiler could not run this program.'}`)
       } finally {
         window.clearTimeout(timeout)
         button.disabled = false
@@ -1534,7 +1530,7 @@ const flowchartData: FlowchartDefinition[] = [
 
     document.querySelector('#hintBtn')?.addEventListener('click', () => {
       if (state.game === 'quiz' || attempt.complete) return
-      attempt.hintLevel = ((attempt.hintLevel || 0) + 1) % 4
+      attempt.hintLevel = ((attempt.hintLevel || 0) % 3) + 1
       render()
       document.querySelector<HTMLButtonElement>('#hintBtn')?.focus({ preventScroll: true })
     })
@@ -1570,6 +1566,7 @@ const flowchartData: FlowchartDefinition[] = [
         state.introLine = 0
         state.introLineKey = ''
         render()
+        requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
       }
     })
     document.querySelector('#nextExp')?.addEventListener('click', () => {
@@ -1580,6 +1577,7 @@ const flowchartData: FlowchartDefinition[] = [
         state.introLine = 0
         state.introLineKey = ''
         render()
+        requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
       }
     })
     document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
