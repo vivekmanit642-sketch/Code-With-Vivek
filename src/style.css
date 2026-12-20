@@ -1181,3 +1181,6 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
  .battle-live .battle-flowchart { margin-inline:8px; }
  .battle-flowchart.diagram-growing .battle-flowchart-scroll { max-height:300px; }
 }
+
+/* Battle language and per-turn speed score */
+.battle-language-select{display:grid;gap:8px;margin:14px 0;text-align:left}.battle-language-options{display:flex;flex-wrap:wrap;gap:7px}.battle-language-option{flex:1 1 auto;padding:9px 12px;border:1px solid var(--border);background:var(--workspace);color:var(--text);border-radius:10px;font-weight:700;cursor:pointer}.battle-language-option.selected{background:var(--active);border-color:var(--active);color:#fff}.battle-language-badge{font-size:.78rem;font-weight:800;color:var(--text);background:var(--workspace);border:1px solid var(--border);border-radius:9px;padding:5px 8px;white-space:nowrap}.battle-response{font-size:.78rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--secondary)}.battle-response[data-bonus="5"]{color:var(--correct)}.battle-response[data-bonus="3"],.battle-response[data-bonus="1"]{color:var(--hint)}.battle-turn-row,.battle-heading-right{flex-wrap:wrap;gap:6px}

@@ -295,6 +295,9 @@ const flowchartData: FlowchartDefinition[] = [
     attempts: {} as Record<string, any>,
     battle: {
       active: false,
+      languageChoice: 'C' as Language | 'Random',
+      turnStartedAt: 0,
+      stageDeadline: 0,
       mode: 'local' as 'device' | 'local' | 'online',
       round: 0,
       stage: 0,
@@ -481,7 +484,8 @@ const flowchartData: FlowchartDefinition[] = [
     stopBattleTimers()
     battleCountdownHandle = window.setInterval(() => {
       if (state.nav !== 'battle' || !state.battle.active || state.battle.roundResolved) return
-      state.battle.seconds--
+      const now = performance.now()
+      state.battle.seconds = Math.max(0, Math.ceil((state.battle.stageDeadline - now) / 1000))
       if (state.battle.seconds <= 0) {
         state.battle.seconds = 0
         state.battle.timerRunning = false
@@ -495,11 +499,19 @@ const flowchartData: FlowchartDefinition[] = [
         timer.textContent = `⏱ ${state.battle.seconds}s`
         timer.classList.toggle('danger', state.battle.seconds <= 10)
       }
-    }, 1000)
+      const response = document.querySelector('#battleResponseTimer')
+      if (response) {
+        const elapsed = Math.max(0, (now - state.battle.turnStartedAt) / 1000)
+        response.textContent = `⚡ ${elapsed.toFixed(1)}s · +${10 + battleSpeedBonus(elapsed)} possible`
+        response.setAttribute('data-bonus', String(battleSpeedBonus(elapsed)))
+      }
+    }, 250)
 
   }
 
   function startBattle() {
+    const languages: Language[] = ['C', 'C++', 'Python', 'Java']
+    state.language = state.battle.languageChoice === 'Random' ? languages[Math.floor(Math.random() * languages.length)] : state.battle.languageChoice
     state.battle.mode = 'local'
     state.battle.round = 1
     state.battle.stage = 0
@@ -537,6 +549,8 @@ const flowchartData: FlowchartDefinition[] = [
     state.battle.stepComplete = false
     state.battle.stepWinner = ''
     state.battle.seconds = 60
+    state.battle.turnStartedAt = performance.now()
+    state.battle.stageDeadline = state.battle.turnStartedAt + 60000
     state.battle.timerRunning = true
     state.slide = 1
     state.attempts = {}
@@ -575,10 +589,16 @@ const flowchartData: FlowchartDefinition[] = [
     render()
   }
 
+  function battleSpeedBonus(seconds: number) {
+    return seconds <= 3 ? 5 : seconds <= 6 ? 3 : seconds <= 10 ? 1 : 0
+  }
+
   function scoreBattleMove(correct: boolean) {
     const turn = state.battle.battleTurn
     const index = turn === 'player1' ? 0 : 1
-    let points = correct ? 10 : -5
+    const elapsed = Math.max(0, (performance.now() - state.battle.turnStartedAt) / 1000)
+    const speed = correct ? battleSpeedBonus(elapsed) : 0
+    let points = correct ? 10 + speed : -5
     let bonus = false
     if (correct) {
       state.battle.streaks[index]++
@@ -587,10 +607,11 @@ const flowchartData: FlowchartDefinition[] = [
     if (index === 0) state.battle.playerScore += points
     else state.battle.playerTwoScore += points
     state.battle.feedback = correct
-      ? `Player ${index + 1} · +10${bonus ? ' · Combo +5!' : ''}`
+      ? `Player ${index + 1} · +${points} Score · ${elapsed.toFixed(1)}s${speed ? ` · ⚡ Speed +${speed}` : ''}${bonus ? ' · Combo +5!' : ''}`
       : `Player ${index + 1} · −5 · Incorrect block`
     state.battle.feedbackType = correct ? 'correct' : 'incorrect'
     state.battle.battleTurn = index === 0 ? 'player2' : 'player1'
+    state.battle.turnStartedAt = performance.now()
   }
 
   function getBattleBase(exp: Experiment) {
@@ -603,6 +624,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!state.battle.active) {
       return `<section class="page-card battle-page">
         <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
+        <div class="battle-language-select"><strong>Choose language</strong><div class="battle-language-options">${(['C', 'C++', 'Python', 'Java', 'Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
         <div class="battle-mode-grid">
           <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play with 2 Players</strong><small>Take turns on this device</small></button>
           <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
@@ -642,18 +664,18 @@ const flowchartData: FlowchartDefinition[] = [
     const progress = base.length ? state.battle.sharedMoves.length / base.length * 100 : 0
 
     return `<section class="page-card battle-page battle-live">
-      <div class="battle-heading"><div><span class="eyebrow">ROUND ${state.battle.round} · ${state.battle.stage + 1}/3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
+      <div class="battle-heading"><div><span class="eyebrow">ROUND ${state.battle.round} · ${state.battle.stage + 1}/3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-language-badge">${state.language}</span><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
       <div class="battle-scoreboard" aria-label="Scoreboard">
         <div class="battle-score-card p1 ${activeOne ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-avatar">P1</span><span>Player 1</span></span><strong class="battle-score-value" aria-label="Player 1 score">${state.battle.playerScore}</strong><small>${activeOne ? 'Your turn' : state.battle.stepComplete ? playerOneMoves + ' correct' : 'Waiting'}</small></div>
         <div class="battle-score-card p2 ${activeTwo ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-two-avatar">P2</span><span>Player 2</span></span><strong class="battle-score-value" aria-label="Player 2 score">${state.battle.playerTwoScore}</strong><small>${activeTwo ? 'Your turn' : state.battle.stepComplete ? playerTwoMoves + ' correct' : 'Waiting'}</small></div>
       </div>
-      <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
+      <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong>${!state.battle.stepComplete ? `<span class="battle-response" id="battleResponseTimer" data-bonus="${battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)}">⚡ ${((performance.now() - state.battle.turnStartedAt) / 1000).toFixed(1)}s · +${10 + battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)} possible</span>` : ''}<span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
       <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
       ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : sharedSlots ? `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots}</div>` : ''}
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
       ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
       ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
-      <div class="battle-round-status"><span>Correct +10 · Wrong −5 · 3 correct +5 bonus</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
+      <div class="battle-round-status"><span>Correct +10–15 by speed · Wrong −5 · 3 correct +5 combo</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
     </section>`
   }
 
@@ -1301,6 +1323,10 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelectorAll<HTMLElement>('[data-battle-language]').forEach(el => el.addEventListener('click', () => {
+      state.battle.languageChoice = el.dataset.battleLanguage as Language | 'Random'
+      render()
+    }))
     document.querySelector('#startBattleBtn')?.addEventListener('click', () => {
       startBattle()
       render()
@@ -1697,6 +1723,13 @@ const flowchartData: FlowchartDefinition[] = [
 
   function placeBlock(id: string) {
     if (state.game === 'quiz') return
+    if (state.nav === 'battle' && state.battle.active && !state.battle.stepComplete && performance.now() >= state.battle.stageDeadline) {
+      state.battle.seconds = 0
+      resolveBattleSequence()
+      stopBattleTimers()
+      render()
+      return
+    }
     const attempt = ensureAttempt()
     const exp = experiments[state.experiment - 1]
     const limit = progress.mistakes[state.language][state.game]
