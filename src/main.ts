@@ -300,8 +300,13 @@ const flowchartData: FlowchartDefinition[] = [
       stage: 0,
       rounds: [] as number[],
       games: [] as ('algorithm' | 'flowchart' | 'code')[],
-      playerXP: 0,
-      playerTwoXP: 0,
+      playerScore: 0,
+      playerTwoScore: 0,
+      stepStartScore: [0, 0] as [number, number],
+      streaks: [0, 0] as [number, number],
+      feedback: '',
+      feedbackType: '' as '' | 'correct' | 'incorrect',
+      timedOut: false,
       battleTurn: 'player1' as 'player1' | 'player2',
       sharedMoves: [] as { owner: 'P1' | 'P2'; text: string }[],
       seconds: 60,
@@ -498,8 +503,9 @@ const flowchartData: FlowchartDefinition[] = [
     state.battle.mode = 'local'
     state.battle.round = 1
     state.battle.stage = 0
-    state.battle.playerXP = 0
-    state.battle.playerTwoXP = 0
+    state.battle.playerScore = 0
+    state.battle.playerTwoScore = 0
+    state.battle.streaks = [0, 0]
     state.battle.battleTurn = 'player1'
     state.battle.sharedMoves = []
     state.battle.seconds = 60
@@ -520,8 +526,13 @@ const flowchartData: FlowchartDefinition[] = [
       state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
     }
     state.game = battleGames[state.battle.stage]
-    state.battle.battleTurn = 'player1'
+    state.battle.battleTurn = (state.battle.round + state.battle.stage) % 2 === 1 ? 'player1' : 'player2'
     state.battle.sharedMoves = []
+    state.battle.stepStartScore = [state.battle.playerScore, state.battle.playerTwoScore]
+    state.battle.streaks = [0, 0]
+    state.battle.feedback = ''
+    state.battle.feedbackType = ''
+    state.battle.timedOut = false
     state.battle.roundResolved = false
     state.battle.stepComplete = false
     state.battle.stepWinner = ''
@@ -545,20 +556,41 @@ const flowchartData: FlowchartDefinition[] = [
 
   function resolveBattleSequence() {
     if (state.battle.stepComplete) return
-    const playerOneMoves = state.battle.sharedMoves.filter(move => move.owner === 'P1').length
-    const playerTwoMoves = state.battle.sharedMoves.filter(move => move.owner === 'P2').length
+    const p1 = state.battle.playerScore - state.battle.stepStartScore[0]
+    const p2 = state.battle.playerTwoScore - state.battle.stepStartScore[1]
     state.battle.stepComplete = true
     state.battle.roundResolved = true
-    if (playerOneMoves > playerTwoMoves) {
-      state.battle.playerXP += 20
-      state.battle.stepWinner = 'Player 1'
-    } else if (playerTwoMoves > playerOneMoves) {
-      state.battle.playerTwoXP += 20
-      state.battle.stepWinner = 'Player 2'
-    } else {
-      state.battle.stepWinner = 'Draw'
-    }
+    state.battle.timedOut = state.battle.seconds <= 0
+    state.battle.stepWinner = p1 === p2 ? 'Draw' : p1 > p2 ? 'Player 1' : 'Player 2'
     state.battle.timerRunning = false
+  }
+
+  function finishBattle() {
+    stopBattleTimers()
+    state.battle.timerRunning = false
+    state.battle.complete = true
+    localStorage.setItem('codeWithVivekLastBattle', JSON.stringify({
+      playerScore: state.battle.playerScore, playerTwoScore: state.battle.playerTwoScore, date: new Date().toISOString()
+    }))
+    render()
+  }
+
+  function scoreBattleMove(correct: boolean) {
+    const turn = state.battle.battleTurn
+    const index = turn === 'player1' ? 0 : 1
+    let points = correct ? 10 : -5
+    let bonus = false
+    if (correct) {
+      state.battle.streaks[index]++
+      if (state.battle.streaks[index] % 3 === 0) { points += 5; bonus = true }
+    } else state.battle.streaks[index] = 0
+    if (index === 0) state.battle.playerScore += points
+    else state.battle.playerTwoScore += points
+    state.battle.feedback = correct
+      ? `Player ${index + 1} · +10${bonus ? ' · Combo +5!' : ''}`
+      : `Player ${index + 1} · −5 · Incorrect block`
+    state.battle.feedbackType = correct ? 'correct' : 'incorrect'
+    state.battle.battleTurn = index === 0 ? 'player2' : 'player1'
   }
 
   function getBattleBase(exp: Experiment) {
@@ -579,12 +611,12 @@ const flowchartData: FlowchartDefinition[] = [
     }
 
     if (state.battle.complete) {
-      const winner = state.battle.playerXP === state.battle.playerTwoXP
+      const winner = state.battle.playerScore === state.battle.playerTwoScore
         ? 'Draw'
-        : state.battle.playerXP > state.battle.playerTwoXP ? 'Player 1 Wins' : 'Player 2 Wins'
+        : state.battle.playerScore > state.battle.playerTwoScore ? 'Player 1 Wins' : 'Player 2 Wins'
       return `<section class="page-card battle-page">
         <div class="battle-result"><span class="eyebrow">BATTLE COMPLETE</span><h1>${winner}</h1>
-        <div class="battle-score"><div><span>Player 1</span><strong>${state.battle.playerXP} XP</strong></div><div><span>Player 2</span><strong>${state.battle.playerTwoXP} XP</strong></div></div>
+        <div class="battle-score"><div><span>Player 1 · Score</span><strong>${state.battle.playerScore}</strong></div><div><span>Player 2 · Score</span><strong>${state.battle.playerTwoScore}</strong></div></div>
         <button class="primary" id="battleAgainBtn">Play Again</button></div>
       </section>`
     }
@@ -598,26 +630,30 @@ const flowchartData: FlowchartDefinition[] = [
     }
     const playerOneMoves = state.battle.sharedMoves.filter(move => move.owner === 'P1').length
     const playerTwoMoves = state.battle.sharedMoves.filter(move => move.owner === 'P2').length
-    const playerOneProgress = base.length ? Math.round(playerOneMoves / base.length * 100) : 0
-    const playerTwoProgress = base.length ? Math.round(playerTwoMoves / base.length * 100) : 0
     const gameLabel = tabs.find(tab => tab.id === state.game)?.label || 'Algorithm'
-    const turnLabel = state.battle.stepComplete
-      ? 'Step complete'
-      : `Player ${state.battle.battleTurn === 'player1' ? '1' : '2'}'s turn — choose the next block`
-    const sharedSlots = base.map((text, i) => {
-      const move = state.battle.sharedMoves[i]
-      return `<div class="battle-shared-slot ${move ? 'filled' : ''}"><span class="battle-slot-number">${i + 1}</span>${move ? `<strong>${escapeHtml(move.text)}</strong><b class="${move.owner === 'P1' ? 'owner-player-one' : 'owner-player-two'}">${move.owner}</b>` : '<span class="battle-slot-empty">Waiting</span>'}</div>`
+    const activeOne = !state.battle.stepComplete && state.battle.battleTurn === 'player1'
+    const activeTwo = !state.battle.stepComplete && state.battle.battleTurn === 'player2'
+    const turnLabel = state.battle.stepComplete ? (state.battle.timedOut ? 'Time is up' : 'Step complete')
+      : `Player ${activeOne ? '1' : '2'}'s turn`
+    const sharedSlots = state.battle.sharedMoves.map((move, i) => {
+      const content = state.game === 'code' ? `<pre>${highlightSource(move.text)}</pre>` : `<strong>${escapeHtml(move.text)}</strong>`
+      return `<div class="battle-shared-slot filled ${move.owner === 'P1' ? 'p1-block' : 'p2-block'} ${i === state.battle.sharedMoves.length - 1 && state.battle.feedbackType === 'correct' ? 'new-block' : ''}"><span class="battle-slot-number">${i + 1}</span>${content}<b class="${move.owner === 'P1' ? 'owner-player-one' : 'owner-player-two'}">${move.owner}</b></div>`
     }).join('')
+    const progress = base.length ? state.battle.sharedMoves.length / base.length * 100 : 0
 
-    return `<section class="page-card battle-page">
-      <div class="battle-heading"><div><span class="eyebrow">TWO-PLAYER BATTLE · #${state.battle.round} · STEP ${state.battle.stage + 1} OF 3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
-      <div class="battle-scoreboard"><div><span class="battle-participant"><span class="battle-avatar player-avatar">P1</span><span>Player 1 · ${playerOneMoves} correct</span></span><strong>${state.battle.playerXP} XP</strong><div class="progress-track"><span style="width:${playerOneProgress}%"></span></div></div>
-      <div><span class="battle-participant"><span class="battle-avatar player-two-avatar">P2</span><span>Player 2 · ${playerTwoMoves} correct</span></span><strong>${state.battle.playerTwoXP} XP</strong><div class="progress-track"><span style="width:${playerTwoProgress}%"></span></div></div></div>
-      <div class="battle-turn-row"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length} / ${base.length} moves</span></div>
-      <div class="battle-shared-list">${sharedSlots}</div>
-      ${renderBattleAvailableBlocks(attempt)}
-      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="success-ring">${state.battle.stepWinner === 'Draw' ? '=' : '✓'}</span><h2>${state.battle.stepWinner === 'Draw' ? 'Step complete' : 'Congratulations!'}</h2><p>${state.battle.stepWinner === 'Draw' ? `This ${gameLabel} step is a draw` : `${state.battle.stepWinner} wins this ${gameLabel} step`}</p><button class="primary" id="nextBattleStepBtn">Next</button></div>` : ''}
-      <div class="battle-round-status"><span>Correct choices auto-place; then the turn passes.</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
+    return `<section class="page-card battle-page battle-live">
+      <div class="battle-heading"><div><span class="eyebrow">ROUND ${state.battle.round} · ${state.battle.stage + 1}/3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
+      <div class="battle-scoreboard" aria-label="Scoreboard">
+        <div class="battle-score-card p1 ${activeOne ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-avatar">P1</span><span>Player 1</span></span><strong class="battle-score-value" aria-label="Player 1 score">${state.battle.playerScore}</strong><small>${activeOne ? 'Your turn' : state.battle.stepComplete ? playerOneMoves + ' correct' : 'Waiting'}</small></div>
+        <div class="battle-score-card p2 ${activeTwo ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-two-avatar">P2</span><span>Player 2</span></span><strong class="battle-score-value" aria-label="Player 2 score">${state.battle.playerTwoScore}</strong><small>${activeTwo ? 'Your turn' : state.battle.stepComplete ? playerTwoMoves + ' correct' : 'Waiting'}</small></div>
+      </div>
+      <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
+      <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
+      ${sharedSlots ? `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots}</div>` : ''}
+      ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
+      ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
+      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
+      <div class="battle-round-status"><span>Correct +10 · Wrong −5 · 3 correct +5 bonus</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
     </section>`
   }
 
@@ -643,11 +679,12 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderAwards() {
     const done = completedCount()
-    const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerXP: number; playerTwoXP?: number; computerXP?: number; date: string } | null
-    const lastBattlePlayerTwoXP = lastBattle?.playerTwoXP ?? lastBattle?.computerXP ?? 0
+    const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerScore?: number; playerTwoScore?: number; playerXP?: number; playerTwoXP?: number; computerXP?: number; date: string } | null
+    const lastBattlePlayerScore = lastBattle?.playerScore ?? lastBattle?.playerXP ?? 0
+    const lastBattlePlayerTwoScore = lastBattle?.playerTwoScore ?? lastBattle?.playerTwoXP ?? lastBattle?.computerXP ?? 0
     const milestones = [['Foundation Certificate',50,'Foundation'],['Intermediate Certificate',100,'Intermediate'],['Advanced Certificate',150,'Advanced']]
     return `<section class="page-card awards"><div class="section-heading"><div><span class="eyebrow">${state.language}</span><h2>Certificate Achievement Centre</h2></div></div>
-      ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattle.playerXP === lastBattlePlayerTwoXP ? 'Draw' : lastBattle.playerXP > lastBattlePlayerTwoXP ? 'Player 1 Victory' : 'Player 2 Victory'}</h3><p>Player 1 ${lastBattle.playerXP} XP · Player 2 ${lastBattlePlayerTwoXP} XP</p></div></article>` : ''}
+      ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattlePlayerScore === lastBattlePlayerTwoScore ? 'Draw' : lastBattlePlayerScore > lastBattlePlayerTwoScore ? 'Player 1 Victory' : 'Player 2 Victory'}</h3><p>Player 1 ${lastBattlePlayerScore} · Player 2 ${lastBattlePlayerTwoScore}</p></div></article>` : ''}
       <div class="certificate-grid">${milestones.map(([title,need]) => `<article class="certificate-card"><div class="certificate-seal">★</div><h3>${title}</h3><p>${need} experiments</p>
         <div class="mini-progress"><span style="width:${Math.min(done / Number(need) * 100,100)}%"></span></div><strong>${done} / ${need} completed</strong><span class="locked">🔒 Locked</span>
         <button class="secondary" id="previewCertificate" disabled>Preview Certificate</button></article>`).join('')}</div></section>`
@@ -807,8 +844,8 @@ const flowchartData: FlowchartDefinition[] = [
     const disabled = attempt.complete || state.battle.stepComplete
     return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
       const label = state.game === 'flowchart' ? item.node?.label : item.text
-      const incorrect = attempt.incorrectIds.includes(item.id)
-      return `<button type="button" class="battle-block ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(label)}</span></button>`
+      const incorrect = attempt.lastIncorrectId === item.id
+      return `<button type="button" class="battle-block ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<span class="battle-card-language">${state.language}</span><pre>${highlightSource(label)}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
     }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></div>`
   }
 
@@ -1207,8 +1244,8 @@ const flowchartData: FlowchartDefinition[] = [
     else page = renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
-      ${renderStats()}
-      ${renderSelects()}
+      ${state.nav === 'battle' && state.battle.active ? '' : renderStats()}
+      ${state.nav === 'battle' && state.battle.active ? '' : renderSelects()}
       ${renderNav()}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
@@ -1252,6 +1289,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.battle.complete = false
       render()
     })
+    document.querySelector('#finishBattleBtn')?.addEventListener('click', finishBattle)
     document.querySelector('#nextBattleStepBtn')?.addEventListener('click', () => {
       stopBattleTimers()
       advanceBattleRound()
@@ -1298,7 +1336,7 @@ const flowchartData: FlowchartDefinition[] = [
     }))
     document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => {
       const nextNav = (el as HTMLElement).dataset.nav!
-      if (nextNav !== 'battle' && state.battle.active) stopBattleTimers()
+      if (nextNav !== 'battle' && state.battle.active) { stopBattleTimers(); state.battle.active = false; state.battle.timerRunning = false }
       state.nav = nextNav
       render()
     }))
@@ -1631,7 +1669,7 @@ const flowchartData: FlowchartDefinition[] = [
     const attempt = ensureAttempt()
     const exp = experiments[state.experiment - 1]
     const limit = progress.mistakes[state.language][state.game]
-    if (attempt.complete || attempt.mistakes >= limit) return
+    if (state.nav === 'battle' ? (!state.battle.active || state.battle.stepComplete) : (attempt.complete || attempt.mistakes >= limit)) return
     const item = attempt.available.find((x: any) => x.id === id)
     if (!item) return
     const flowNodes = state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes : undefined
@@ -1658,7 +1696,7 @@ const flowchartData: FlowchartDefinition[] = [
       if (state.nav === 'battle') {
         const owner = state.battle.battleTurn === 'player1' ? 'P1' : 'P2'
         state.battle.sharedMoves.push({ owner, text: item.text })
-        state.battle.battleTurn = owner === 'P1' ? 'player2' : 'player1'
+        scoreBattleMove(true)
         if (state.battle.sharedMoves.length >= base.length) {
           resolveBattleSequence()
           stopBattleTimers()
@@ -1683,6 +1721,7 @@ const flowchartData: FlowchartDefinition[] = [
       attempt.mistakes++
       attempt.lastIncorrectId = id
       attempt.incorrectIds.push(id)
+      if (state.nav === 'battle') scoreBattleMove(false)
     }
     save()
     render()
