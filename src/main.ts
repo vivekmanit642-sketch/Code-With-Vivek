@@ -903,8 +903,8 @@ const flowchartData: FlowchartDefinition[] = [
         ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(1, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(attempt.editedInput ?? exp.inputs.join('\n'))}</textarea></label>` : ''}
       </div>
       ${renderModifications(exp)}
-      <div class="editor-output"><h4>Output</h4><div class="code-run-status" id="codeRunStatus" data-state="${attempt.outputState || 'idle'}" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(attempt.outputText || 'Select Run Edited Code to see the output.')}</div></div>
       <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">↻ Restore Code</button></div>
+      <div class="editor-output"><h4>Output</h4><div class="code-run-status" id="codeRunStatus" data-state="${attempt.outputState || 'idle'}" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(attempt.outputText || 'Select Run Edited Code to see the output.')}</div></div>
       <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
     </section>`
   }
