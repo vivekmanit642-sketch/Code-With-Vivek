@@ -1147,3 +1147,37 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
  .battle-live .battle-block-list { grid-template-columns:minmax(0,1fr); }
 }
 @media(prefers-reduced-motion:reduce) { .battle-live .battle-shared-slot.new-block,.battle-live .battle-block.incorrect,.battle-trophy { animation:none; } }
+
+/* Battle flowchart: standard shapes in a growing, connected diagram. */
+.battle-live .battle-flowchart { background:#142136; border-radius:12px; margin:0 16px 10px; padding:10px; color:#e2e8f0; }
+.battle-flowchart-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 7px; font-size:14px; }
+.battle-flowchart-heading span { color:#b8c6d8; font-size:12px; }
+.battle-flowchart-scroll { min-width:0; overflow:auto; overscroll-behavior:contain; }
+.battle-flowchart.diagram-growing .battle-flowchart-scroll { max-height:360px; }
+.battle-flowchart.diagram-complete .battle-flowchart-scroll { max-height:none; }
+.battle-flowchart-diagram { display:block; width:min(100%,360px); height:auto; margin-inline:auto; }
+.battle-flowchart .flowchart-node.node-placed.shape-terminator ellipse { fill:#bbf7d0; stroke:#82d6a1; }
+.battle-flowchart .flowchart-node.node-placed.shape-inputOutput polygon { fill:#bfdbfe; stroke:#93bdf4; }
+.battle-flowchart .flowchart-node.node-placed.shape-process rect,.battle-flowchart .flowchart-node.node-placed.shape-predefinedProcess rect { fill:#fef3c7; stroke:#e9c66e; }
+.battle-flowchart .flowchart-node.node-placed.shape-decision polygon { fill:#e9d5ff; stroke:#c4a4ef; }
+.battle-flowchart .flowchart-node.node-placed.shape-connector circle { fill:#cffafe; stroke:#7ed6e5; }
+.battle-flowchart .flowchart-node.node-placed.shape-terminator text { fill:#14532d; }
+.battle-flowchart .flowchart-node.node-placed.shape-inputOutput text { fill:#1e40af; }
+.battle-flowchart .flowchart-node.node-placed.shape-process text,.battle-flowchart .flowchart-node.node-placed.shape-predefinedProcess text { fill:#92400e; }
+.battle-flowchart .flowchart-node.node-placed.shape-decision text { fill:#6b21a8; }
+.battle-flowchart .flowchart-node.node-placed.shape-connector text { fill:#155e75; }
+.battle-flowchart .flowchart-node.node-placed.shape-predefinedProcess .process-edge { stroke:#92400e; }
+.battle-flowchart .battle-flow-owner.p1 rect { fill:#2259cf; }
+.battle-flowchart .battle-flow-owner.p2 rect { fill:#c2410c; }
+.battle-flowchart .battle-flow-owner text { fill:#fff; font:700 11px system-ui,sans-serif; }
+.battle-live .battle-flow-choice.shape-terminator:not(.incorrect) { background:#bbf7d0; color:#14532d; border-color:#82d6a1; }
+.battle-live .battle-flow-choice.shape-inputOutput:not(.incorrect) { background:#bfdbfe; color:#1e40af; border-color:#93bdf4; }
+.battle-live .battle-flow-choice.shape-process:not(.incorrect),.battle-live .battle-flow-choice.shape-predefinedProcess:not(.incorrect) { background:#fef3c7; color:#92400e; border-color:#e9c66e; }
+.battle-live .battle-flow-choice.shape-decision:not(.incorrect) { background:#e9d5ff; color:#6b21a8; border-color:#c4a4ef; }
+.battle-live .battle-flow-choice.shape-connector:not(.incorrect) { background:#cffafe; color:#155e75; border-color:#7ed6e5; }
+.mobile-preview .battle-live .battle-flowchart { margin-inline:8px; }
+.mobile-preview .battle-flowchart.diagram-growing .battle-flowchart-scroll { max-height:300px; }
+@media(max-width:760px) {
+ .battle-live .battle-flowchart { margin-inline:8px; }
+ .battle-flowchart.diagram-growing .battle-flowchart-scroll { max-height:300px; }
+}

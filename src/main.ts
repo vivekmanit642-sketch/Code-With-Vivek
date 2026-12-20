@@ -649,7 +649,7 @@ const flowchartData: FlowchartDefinition[] = [
       </div>
       <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong><span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
       <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
-      ${sharedSlots ? `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots}</div>` : ''}
+      ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : sharedSlots ? `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots}</div>` : ''}
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
       ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
       ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
@@ -824,6 +824,35 @@ const flowchartData: FlowchartDefinition[] = [
     return { ...layout, svg: `${arrows}${nodes}` }
   }
 
+  function renderBattleFlowchart(exp: Experiment) {
+    const moves = state.battle.sharedMoves
+    if (!moves.length) return ''
+    const full = makeFlowchart(exp.no - 1)
+    // Only correct placements are drawn; edges appear when both of their nodes exist.
+    const nodes = full.nodes.slice(0, moves.length)
+    const ids = new Set(nodes.map(node => node.id))
+    const definition = { nodes, edges: full.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)) }
+    const diagram = Flowchart(definition, { answer: moves })
+    const complete = nodes.length === full.nodes.length
+    const ownerTags = nodes.map((node, i) => {
+      const position = diagram.positions.get(node.id)!
+      const owner = moves[i].owner
+      const x = position.x + position.width / 2 + 6
+      const y = position.y - 10
+      return `<g class="battle-flow-owner ${owner === 'P1' ? 'p1' : 'p2'}" aria-label="${owner}"><rect x="${x}" y="${y}" width="26" height="20" rx="7"/><text x="${x + 13}" y="${y + 10}" text-anchor="middle" dominant-baseline="central">${owner}</text></g>`
+    }).join('')
+    const description = nodes.map((node, i) => `${node.label} (${moves[i].owner})`).join(' → ')
+    return `<section class="battle-flowchart ${complete ? 'diagram-complete' : 'diagram-growing'}" aria-label="Battle flowchart">
+      <div class="battle-flowchart-heading"><strong>${complete ? 'Complete Flowchart' : 'Build Flowchart'}</strong><span>${nodes.length}/${full.nodes.length}</span></div>
+      <div class="battle-flowchart-scroll">
+        <svg class="battle-flowchart-diagram" viewBox="0 0 ${diagram.width + 8} ${diagram.height}" role="img" aria-label="${complete ? 'Complete flowchart' : 'Flowchart in progress'}"><desc>${escapeHtml(description)}</desc>
+          <defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>
+          ${diagram.svg}${ownerTags}
+        </svg>
+      </div>
+    </section>`
+  }
+
   function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
     const definition = makeFlowchart(exp.no - 1)
     const diagram = Flowchart(definition, attempt)
@@ -845,7 +874,7 @@ const flowchartData: FlowchartDefinition[] = [
     return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
       const label = state.game === 'flowchart' ? item.node?.label : item.text
       const incorrect = attempt.lastIncorrectId === item.id
-      return `<button type="button" class="battle-block ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<span class="battle-card-language">${state.language}</span><pre>${highlightSource(label)}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
+      return `<button type="button" class="battle-block ${state.game === 'flowchart' ? 'battle-flow-choice shape-' + item.node.type : ''} ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<span class="battle-card-language">${state.language}</span><pre>${highlightSource(label)}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
     }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></div>`
   }
 
@@ -1615,6 +1644,8 @@ const flowchartData: FlowchartDefinition[] = [
       }
     })
     requestAnimationFrame(() => {
+      const growingDiagram = document.querySelector<HTMLElement>('.battle-flowchart.diagram-growing .battle-flowchart-scroll')
+      if (growingDiagram) growingDiagram.scrollTop = growingDiagram.scrollHeight
       document.querySelector('[data-intro-code].selected')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     })
     document.querySelector('#prevExp')?.addEventListener('click', () => {
