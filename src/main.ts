@@ -69,14 +69,12 @@ const tabs: { id: GameId; label: string }[] = [
   { id: 'algorithm', label: 'Algorithm' },
   { id: 'flowchart', label: 'Flowchart' },
   { id: 'code', label: 'Code' },
-  { id: 'quiz', label: 'Quiz' },
 ]
 const slideSteps: { title: string; game?: GameId }[] = [
   { title: 'Arrange Algorithm', game: 'algorithm' },
   { title: 'Build Flowchart', game: 'flowchart' },
   { title: 'Arrange Complete Code', game: 'code' },
   { title: 'Learn' },
-  { title: 'Quiz', game: 'quiz' },
 ]
 
 const algorithms = [
@@ -395,7 +393,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHeader() {
     return `<header class="topbar">
-      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile">Mobile App View</button>${renderThemeSelect()}</div>
+      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website" aria-label="${state.view === 'mobile' ? 'Back to Website' : 'Website View'}"><span class="view-label-full">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</span><span class="view-label-short" aria-hidden="true">Web</span></button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile" aria-label="Mobile App View"><span class="view-label-full">Mobile App View</span><span class="view-label-short" aria-hidden="true">App</span></button>${renderThemeSelect()}</div>
       ${logo()}
       <div class="header-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div>
     </header>`
@@ -416,13 +414,14 @@ const flowchartData: FlowchartDefinition[] = [
   function renderSelects() {
     if (state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches) {
       return `<button class="mobile-selection-summary" id="mobileSelectionSummary" type="button">
-        <span><small>Learning Selection</small><strong>${state.language} · Chapter 01 · ${String(state.experiment).padStart(3, '0')}</strong></span>
+        <span><small>${state.language} · Chapter 01 · Select Experiment</small><strong>${String(state.experiment).padStart(3, '0')} · ${escapeHtml(experiments[state.experiment - 1].title)}</strong></span>
         <span class="mobile-selection-chevron">⌄</span>
       </button>`
     }
-    return `<div class="control-row">
+    return `<div class="control-row ${state.nav === 'games' ? 'with-experiment' : ''}">
       ${renderAppearanceSettings()}
       <label>Chapter<select id="chapterSelect"><option>01 — Programming Basics</option></select></label>
+      ${state.nav === 'games' ? `<label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label>` : ''}
     </div>`
   }
 
@@ -453,10 +452,10 @@ const flowchartData: FlowchartDefinition[] = [
         </div>
         <div class="mobile-picker-section">
           <strong>Experiment</strong>
-          <div class="mobile-option-slider">${experiments.map(exp => `
-            <button type="button" class="mobile-option-card experiment-card ${exp.no === state.experiment ? 'selected' : ''}" data-mobile-experiment="${exp.no}">
+          <div class="mobile-option-slider experiment-options">${experiments.map(exp => `
+            <button type="button" class="mobile-option-card experiment-card ${exp.no === state.experiment ? 'selected' : ''}" data-mobile-experiment="${exp.no}" aria-pressed="${exp.no === state.experiment}">
               <span class="mobile-option-code">${String(exp.no).padStart(3, '0')}</span>
-              <strong>${exp.title}</strong>
+              <strong>${exp.title}</strong>${exp.no === state.experiment ? '<span class="selected-experiment-check" aria-hidden="true">✓</span>' : ''}
             </button>`).join('')}</div>
         </div>
         <button type="button" class="primary mobile-picker-done" id="mobilePickerDone">Done</button>
@@ -888,7 +887,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!choices.length) return ''
     return '<section class="learning-modifications" aria-label="Suggested modifications"><h4>💡 Suggested Modifications</h4><div class="modification-grid">'
       + choices.map((choice, i) => '<button type="button" class="modification-choice" data-modification="' + i + '"><strong>' + escapeHtml(choice.label) + '</strong><small>' + escapeHtml(choice.description) + '</small></button>').join('')
-      + '</div><p class="modification-status" id="modificationStatus" aria-live="polite">Select a suggestion to edit the code, then Run Code.</p></section>'
+      + '</div><p class="modification-status" id="modificationStatus" aria-live="polite">Tap a suggestion to apply it directly to the editable code, then Run Edited Code.</p></section>'
   }
 
   function renderCodePlayground(attempt: any, exp: Experiment) {
@@ -1110,13 +1109,19 @@ const flowchartData: FlowchartDefinition[] = [
     const selected = sourceLines[state.introLine]
     const detail = lineExplanation(exp, selected.text)
     const isFinal = state.introLine === sourceLines.length - 1
+    const code = selected.text.trim().toLowerCase()
+    const tone = /^(#include|import|from)\b/.test(code) ? 'blue'
+      : /\b(print|printf|println|puts|cout)\b/.test(code) ? 'green'
+      : /\b(scanf|cin|input|nextint|next)\b/.test(code) ? 'amber'
+      : /\b(return|if|else|for|while)\b|[+*%/=-]/.test(code) ? 'purple'
+      : 'blue'
 
-    return `<section class="dashboard-card mission-slide intro-line-simulator">
+    return `<section class="dashboard-card mission-slide intro-line-simulator" data-learn-tone="${tone}">
       <div class="experiment-meta intro-experiment-meta">
         <span>${String(exp.no).padStart(3,'0')}</span>
         <div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div>
       </div>
-      <div class="intro-code-list" aria-label="Source code lines">
+      <div class="intro-learning-grid"><div class="intro-code-list" aria-label="Source code lines">
         ${sourceLines.map((line, index) => `<button type="button"
           class="intro-code-line ${index === state.introLine ? 'selected' : ''}"
           data-intro-code="${index}"
@@ -1128,20 +1133,16 @@ const flowchartData: FlowchartDefinition[] = [
       </div>
       <article class="intro-explanation-box" aria-live="polite">
         <div class="intro-explanation-heading">
-          <strong>Line ${selected.number}</strong>
-          <span>Line ${state.introLine + 1} of ${sourceLines.length}</span>
+          <strong>Line ${selected.number} · Explanation</strong>
+          <span>${state.introLine + 1} / ${sourceLines.length}</span>
         </div>
-        <div class="intro-code-line selected intro-selected-code" aria-hidden="true">
-          <span class="intro-line-number">${selected.number}</span>
-          <pre>${highlightSource(selected.text)}</pre>
-        </div>
-        <div class="intro-explanation-copy"><span>Explanation</span><p>${detail.explanation}</p></div>
+        <div class="intro-explanation-copy"><p>${detail.explanation}</p></div>
         <div class="intro-line-progress" aria-label="Line progress"><span style="width:${((state.introLine + 1) / sourceLines.length) * 100}%"></span></div>
         <div class="intro-line-navigation">
           <button type="button" class="secondary" id="prevIntroLine" ${state.introLine === 0 ? 'disabled' : ''}>Previous Line</button>
-          <button type="button" class="primary" id="nextIntroLine">${isFinal ? 'Continue' : 'Next Line'}</button>
+          <button type="button" class="primary" id="nextIntroLine">${isFinal ? (state.experiment < experiments.length ? 'Next Experiment →' : 'Finish') : 'Next Line'}</button>
         </div>
-      </article>
+      </article></div>
     </section>`
   }
 
@@ -1151,9 +1152,9 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderSlideQuickNav() {
-    const labels = ['Algorithm', 'Flowchart', 'Code', 'Learn', 'Quiz']
-    const compactLabels = ['Algo', 'Flow', 'Code', 'Learn', 'Quiz']
-    const icons = ['☷', '◇', '&lt;/&gt;', '▤', '?']
+    const labels = ['Algorithm', 'Flowchart', 'Code', 'Learn']
+    const compactLabels = ['Algo', 'Flow', 'Code', 'Learn']
+    const icons = ['☷', '◇', '&lt;/&gt;', '▤']
     return `<nav class="slide-quick-nav" aria-label="Experiment activities">
       ${slideSteps.map((step, index) => {
         const slide = index + 1
@@ -1208,7 +1209,6 @@ const flowchartData: FlowchartDefinition[] = [
       ${renderHeader()}
       ${renderStats()}
       ${renderSelects()}
-      ${state.nav === 'games' && state.view !== 'mobile' ? `<div class="experiment-strip"><label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label></div>` : ''}
       ${renderNav()}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
@@ -1280,7 +1280,9 @@ const flowchartData: FlowchartDefinition[] = [
       }
     })
     document.querySelectorAll('[data-mobile-experiment]').forEach(el => el.addEventListener('click', () => {
+      if (state.battle.active) stopBattleTimers()
       state.experiment = Number((el as HTMLElement).dataset.mobileExperiment)
+      state.nav = 'games'
       state.game = 'algorithm'
       state.slide = 1
       state.attempts = {}
@@ -1288,6 +1290,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.introLineKey = ''
       state.mobilePickerOpen = false
       render()
+      requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
     }))
     document.querySelectorAll('[data-mobile-chapter]').forEach(el => el.addEventListener('click', () => {
       state.mobilePickerOpen = false
@@ -1307,6 +1310,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.introLine = 0
       state.introLineKey = ''
       render()
+      requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
     }))
     document.querySelectorAll('[data-slide]').forEach(el => el.addEventListener('click', () => {
       goToSlide(Number((el as HTMLElement).dataset.slide))
@@ -1345,6 +1349,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.introLine = 0
       state.introLineKey = ''
       render()
+      requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
     })
     document.querySelector('#difficultySelect')?.addEventListener('change', (e) => {
       progress.difficulty[state.language][state.game] = (e.target as HTMLSelectElement).value as 'Easy' | 'Medium' | 'Hard'
@@ -1389,6 +1394,8 @@ const flowchartData: FlowchartDefinition[] = [
       resizeCodeEditor()
       codeEditor.addEventListener('input', () => {
         attempt.editedSource = codeEditor.value
+        attempt.lastSuggestedSource = undefined
+        codeEditor.classList.remove('suggestion-applied')
         document.querySelectorAll('.modification-choice').forEach(button => button.classList.remove('applied'))
         setEditorOutput('idle', 'Code edited. Run Edited Code to see the updated output.')
         resizeCodeEditor()
@@ -1405,22 +1412,32 @@ const flowchartData: FlowchartDefinition[] = [
       const choice = modificationsFor(exp.programs[state.language], state.language, exp.no)[Number(button.dataset.modification)]
       const message = document.querySelector<HTMLElement>('#modificationStatus')
       if (!choice || !message) return
-      const modified = applyModification(codeEditor.value, choice)
+      let modified = applyModification(codeEditor.value, choice)
+      let replacedPreviousSuggestion = false
+      // Switch conflicting built-in examples only when the student has not manually edited the code.
+      if (!modified && !codeEditor.value.includes(choice.after) && attempt.lastSuggestedSource === codeEditor.value) {
+        modified = applyModification(exp.programs[state.language], choice)
+        replacedPreviousSuggestion = Boolean(modified)
+      }
       if (!modified) {
         message.textContent = codeEditor.value.includes(choice.after) ? 'This change is already applied.' : 'The target code has changed. Reset to original if you want to try this suggestion.'
         return
       }
       codeEditor.value = modified.source
       attempt.editedSource = modified.source
+      attempt.lastSuggestedSource = modified.source
+      if (replacedPreviousSuggestion) document.querySelectorAll('.modification-choice').forEach(item => item.classList.remove('applied'))
       if (choice.input !== undefined && codeRunInput) {
         codeRunInput.value = choice.input
         attempt.editedInput = choice.input
       }
       button.classList.add('applied')
       resizeCodeEditor()
-      codeEditor.focus({ preventScroll: true })
+      codeEditor.classList.add('suggestion-applied')
       codeEditor.setSelectionRange(modified.start, modified.end)
-      message.textContent = '✓ Applied: ' + choice.label + '. Changed code is selected.'
+      codeEditor.scrollTop = Math.max(0, modified.source.slice(0, modified.start).split('\n').length - 3) * (parseFloat(getComputedStyle(codeEditor).lineHeight) || 22)
+      codeEditor.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      message.textContent = '✓ Applied to code: ' + choice.label + (replacedPreviousSuggestion ? '. Replaced the previous conflicting suggestion.' : '.')
       setEditorOutput('idle', 'Code modified. Select Run Edited Code to execute the new version.')
     }))
     document.querySelector<HTMLButtonElement>('#resetCodeBtn')?.addEventListener('click', () => {
@@ -1429,12 +1446,14 @@ const flowchartData: FlowchartDefinition[] = [
         editor.value = experiments[state.experiment - 1].programs[state.language]
         resizeCodeEditor()
       }
+      editor?.classList.remove('suggestion-applied')
+      attempt.lastSuggestedSource = undefined
       attempt.editedSource = undefined
       attempt.editedInput = undefined
       if (codeRunInput) codeRunInput.value = experiments[state.experiment - 1].inputs.join('\n')
       document.querySelectorAll('.modification-choice').forEach(button => button.classList.remove('applied'))
       const message = document.querySelector('#modificationStatus')
-      if (message) message.textContent = 'Select a suggestion to edit the code, then Run Code.'
+      if (message) message.textContent = 'Tap a suggestion to apply it directly to the editable code, then Run Edited Code.'
       setEditorOutput('idle', 'Original program restored. Select Run Edited Code to execute it.')
     })
     document.querySelector<HTMLButtonElement>('#runCodeBtn')?.addEventListener('click', async event => {
@@ -1549,7 +1568,9 @@ const flowchartData: FlowchartDefinition[] = [
       const exp = experiments[state.experiment - 1]
       const sourceLines = exp.programs[state.language].split('\n').filter(line => line.trim().length > 0)
       if (state.introLine >= sourceLines.length - 1) {
-        goToSlide(Math.min(slideSteps.length, state.slide + 1))
+        if (state.slide < slideSteps.length) goToSlide(state.slide + 1)
+        else if (state.experiment < experiments.length) document.querySelector<HTMLButtonElement>('#nextExp')?.click()
+        else { state.nav = 'home'; render() }
       } else {
         state.introLine++
         render()
