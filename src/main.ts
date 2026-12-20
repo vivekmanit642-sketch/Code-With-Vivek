@@ -423,8 +423,8 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderSelects() {
-    return `<div class="control-row compact-lesson-selects ${state.chapter === 2 ? 'oop-chapter-select' : ''}">
-      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option><option value="2" ${state.chapter === 2 ? 'selected' : ''}>02 · OOP Practical Lab</option></select></label>
+    return `<div class="control-row compact-lesson-selects ${state.chapter !== 1 ? 'oop-chapter-select' : ''}">
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option><option value="2" ${state.chapter === 2 ? 'selected' : ''}>02 · OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>03 · Basic Code Practical Lab</option></select></label>
       ${state.chapter === 1 ? `<label><span class="sr-only">Experiment</span><select id="experimentSelect" aria-label="Experiment">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${escapeHtml(e.title)}</option>`).join('')}</select></label>` : ''}
     </div>`
   }
@@ -676,7 +676,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
+    return `<section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 C Practicals</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
       <div class="experiment-grid">${experiments.map(exp => {
         const completed = experimentComplete(exp.no)
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
@@ -1286,7 +1286,7 @@ const flowchartData: FlowchartDefinition[] = [
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
     else if (state.nav === 'battle') page = renderBattle()
-    else page = state.chapter === 2 ? renderOopLab() : renderSlideFlow(exp)
+    else page = state.chapter !== 1 ? renderOopLab(state.chapter) : renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
       ${renderNav()}
@@ -1300,7 +1300,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
     document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
     bindEvents()
-    if (state.nav === 'games' && state.chapter === 2) bindOopLab()
+    if (state.nav === 'games' && state.chapter !== 1) bindOopLab()
   }
 
   function completeGame() {
@@ -1323,6 +1323,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.mobilePickerOpen = false
       render()
     })
+    document.querySelector('#openPpsLab')?.addEventListener('click', () => { state.chapter = 3; state.nav = 'games'; render() })
     document.querySelector('#openOopLab')?.addEventListener('click', () => {
       state.chapter = 2
       state.nav = 'games'
@@ -1464,7 +1465,7 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     })
 
-    if (state.nav === 'games' && state.chapter === 2) return
+    if (state.nav === 'games' && state.chapter !== 1) return
     const attempt = ensureAttempt()
     const topRun = document.querySelector<HTMLButtonElement>('#runArrangementBtn')
     topRun?.addEventListener('click', () => {
