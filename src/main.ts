@@ -60,7 +60,7 @@ function savedColorTheme(): ColorTheme {
     'Red & White': 'Red',
     'Red & Black': 'Red',
   }
-  const migratedTheme = savedTheme ? renamedThemes[savedTheme] || savedTheme : 'Dark'
+  const migratedTheme = savedTheme ? renamedThemes[savedTheme] || savedTheme : 'Light'
   if (savedTheme && migratedTheme !== savedTheme) localStorage.setItem('codeWithVivekTheme', migratedTheme)
   return colorThemes.includes(migratedTheme as ColorTheme) ? migratedTheme as ColorTheme : 'Dark'
 }
@@ -707,7 +707,7 @@ const flowchartData: FlowchartDefinition[] = [
             : `<rect x="${-halfWidth}" y="${-halfHeight}" width="${width}" height="${height}" />${node.type === 'predefinedProcess' ? `<path class="process-edge" d="M ${-halfWidth + 16} ${-halfHeight} V ${halfHeight} M ${halfWidth - 16} ${-halfHeight} V ${halfHeight}" />` : ''}`
     const lineStart = -((lines.length - 1) * 17) / 2
     const text = lines.map((line, i) => `<tspan x="0" y="${lineStart + i * 17}">${escapeHtml(line)}</tspan>`).join('')
-    return `<g class="flowchart-node node-placed" transform="translate(${x} ${y})">${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
+    return `<g class="flowchart-node node-placed shape-${node.type}" transform="translate(${x} ${y})">${shape}<text text-anchor="middle" dominant-baseline="middle">${text}</text></g>`
   }
 
   function FlowchartPlaceholder(slot: number, x: number, y: number) {
@@ -792,15 +792,16 @@ const flowchartData: FlowchartDefinition[] = [
     const definition = makeFlowchart(exp.no - 1)
     const diagram = Flowchart(definition, attempt)
     const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
-    return `<div class="workspace flowchart-workspace"><div class="workspace-col flowchart-available"><div class="workspace-title">AVAILABLE BLOCKS</div>
-      <div class="block-list">${attempt.available.map((item: any) => {
-        const status = attempt.incorrectIds.includes(item.id) ? 'incorrect' : 'available'
-        return `<button class="flowchart-block-button ${status === 'incorrect' ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" aria-label="Flowchart operation: ${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.node.label)}</span></button>`
-      }).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
-      <div class="workspace-col flowchart-result"><div class="flowchart-result-heading"><div class="workspace-title">YOUR FLOWCHART</div>${complex ? '<div class="flowchart-view-controls"><button type="button" class="active" data-flow-view="fit">Fit to View</button><button type="button" data-flow-view="full">Full View</button></div>' : ''}</div>
+    return `<div class="workspace flowchart-workspace html-arrangement">
+      <div class="workspace-col flowchart-result arrangement-board"><div class="flowchart-result-heading"><div class="workspace-title">Your Flowchart</div>${complex ? '<div class="flowchart-view-controls"><button type="button" class="active" data-flow-view="fit">Fit to View</button><button type="button" data-flow-view="full">Full View</button></div>' : ''}</div>
       <div class="flowchart-scroll ${complex ? 'complex-flowchart fit-view' : ''}" style="--diagram-width:${diagram.width}px;--diagram-height:${diagram.height}px">
         <svg class="flowchart-diagram" viewBox="0 0 ${diagram.width} ${diagram.height}" role="img" aria-label="Your flowchart"><defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>${diagram.svg}</svg>
-      </div></div></div>`
+      </div></div>
+      <div class="workspace-col flowchart-available arrangement-available"><div class="workspace-title">Available Flowchart Blocks</div>
+      <div class="block-list">${attempt.available.map((item: any) => {
+        const status = attempt.lastIncorrectId === item.id ? 'incorrect' : 'available'
+        return `<button class="flowchart-block-button shape-${item.node.type} ${status}" draggable="true" data-block="${item.id}" aria-label="Flowchart operation: ${escapeHtml(item.node.label)}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.node.label)}</span></button>`
+      }).join('') || '<div class="arrangement-done" role="status">✓ All flowchart blocks completed!</div>'}</div></div></div>`
   }
 
   function renderBattleAvailableBlocks(attempt: any) {
@@ -817,13 +818,14 @@ const flowchartData: FlowchartDefinition[] = [
     if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
     if (state.game === 'code') return renderCodeWorkspace(attempt, exp, limit)
     const base = exp.algorithm.filter(isPlayableText)
-    return `<div class="workspace"><div class="workspace-col"><div class="workspace-title">AVAILABLE BLOCKS</div>
-      <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="empty-note">All blocks placed</div>'}</div></div>
-      <div class="workspace-col"><div class="workspace-title">${state.game === 'algorithm' ? 'YOUR ALGORITHM' : 'YOUR CODE'}</div>
+    return `<div class="workspace html-arrangement algorithm-workspace">
+      <div class="workspace-col arrangement-board"><div class="workspace-title">Your Algorithm</div>
       <div class="answer-list">${base.map((_: string, i: number) => {
         const item = attempt.answer[i]
-        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="${state.game === 'code' ? 'code-text' : ''}">${escapeHtml(item.text)}</span>` : ''}</div>`
-      }).join('')}</div></div></div>`
+        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="arranged-text">${escapeHtml(item.text)}</span><span class="placed-check" aria-label="Correct">✓</span>` : '<span class="blank-block" aria-label="Empty block"></span>'}</div>`
+      }).join('')}</div></div>
+      <div class="workspace-col arrangement-available"><div class="workspace-title">Available Algorithm Blocks</div>
+      <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block algorithm-choice ${attempt.lastIncorrectId === item.id ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="arrangement-done" role="status">✓ All algorithm blocks completed!</div>'}</div></div></div>`
   }
 
   function renderCodeWorkspace(attempt: any, exp: Experiment, limit: number) {
@@ -831,18 +833,18 @@ const flowchartData: FlowchartDefinition[] = [
     const fragments = codeBlocksFor(source, progress.difficulty[state.language].code)
     const completed = attempt.complete
     const arranged = completed ? fragments.map(fragment => ({ text: fragment.label })) : attempt.answer
+    const fileNames: Record<Language,string> = { C:'main.c', 'C++':'main.cpp', Python:'main.py', Java:'Main.java' }
     const availableBlocks = completed
-      ? '<div class="empty-note">All blocks placed</div>'
-      : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="empty-note">All blocks placed</div>'
-    return `<div class="workspace code-workspace"><div class="workspace-col">
-      ${completed ? '' : '<div class="block-list-heading"><div class="workspace-title">AVAILABLE BLOCKS</div></div>'}
-      ${completed ? availableBlocks : `<div class="block-list">${availableBlocks}</div>`}</div>
-      <div class="workspace-col"><div class="workspace-title">YOUR CODE</div>
+      ? '<div class="arrangement-done" role="status">✓ All code blocks completed!</div>'
+      : attempt.available.map((item: any) => `<button class="code-block code-arrangement-block ${attempt.lastIncorrectId === item.id ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><pre>${highlightSource(item.text)}</pre></button>`).join('') || '<div class="arrangement-done">✓ All blocks placed</div>'
+    return `<div class="workspace code-workspace html-arrangement">
+      <div class="workspace-col arrangement-board"><div class="workspace-title">▧ ${fileNames[state.language]}</div>
       <div class="answer-list">${fragments.map((_: unknown, i: number) => {
         const item = arranged[i]
-        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre>` : ''}</div>`
-      }).join('')}</div>
-      </div></div>${completed ? `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>` : ''}`
+        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<pre class="code-arranged-fragment">${highlightSource(item.text)}</pre><span class="placed-check" aria-label="Correct">✓</span>` : '<span class="blank-block" aria-label="Empty block"></span>'}</div>`
+      }).join('')}</div></div>
+      <div class="workspace-col arrangement-available"><div class="workspace-title">Available Code Blocks</div><div class="block-list">${availableBlocks}</div></div>
+      </div>${completed ? `<div class="code-complete-workspace">${renderCodePlayground(attempt, exp)}</div>` : ''}`
   }
 
   function renderHintPanel(attempt: any, exp: Experiment) {
@@ -894,13 +896,13 @@ const flowchartData: FlowchartDefinition[] = [
       : attempt.reconstructedSource || exp.programs[state.language]
     const hasProgramInput = exp.inputs.length > 0
     return `<section class="code-playground" aria-labelledby="codePlaygroundTitle">
-      <div class="code-playground-heading"><div><span class="eyebrow">CODE CHALLENGE COMPLETE</span><h3 id="codePlaygroundTitle">Edit and run your program</h3></div><span class="code-playground-badge">✓ Completed</span></div>
+      <div class="code-playground-heading"><div><h3 id="codePlaygroundTitle">Editable Code</h3><span class="editor-language">${state.language}</span></div><span class="code-playground-badge">✓ Completed</span></div><p class="editor-instruction">Edit the code, then Run to see the updated output.</p>
       <div class="code-playground-fields ${hasProgramInput ? '' : 'single-field'}">
         <label for="codeEditor">Source code<textarea id="codeEditor" rows="${Math.min(20, Math.max(1, source.split('\n').length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${escapeHtml(source)}</textarea></label>
         ${hasProgramInput ? `<label for="codeRunInput">Program input<textarea id="codeRunInput" rows="${Math.max(1, exp.inputs.length)}" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(attempt.editedInput ?? exp.inputs.join('\n'))}</textarea></label>` : ''}
       </div>
+      <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">Restore Code</button></div>
       ${renderModifications(exp)}
-      <div class="code-playground-actions"><button type="button" class="primary" id="runCodeBtn">Run Code</button><button type="button" class="secondary" id="resetCodeBtn">Reset to original</button></div>
       <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
       <div class="code-run-status" id="codeRunStatus" data-state="idle" role="status" aria-live="polite">Edit your code or input, then select Run Code.</div>
     </section>`
@@ -913,6 +915,13 @@ const flowchartData: FlowchartDefinition[] = [
     const options = q.options.map((option, i) => ({ option, i })).sort(() => Math.random() - 0.5)
     return `<div class="quiz-layout"><div class="quiz-panel"><div class="quiz-progress">Question ${attempt.quizIndex + 1} of ${quiz.length}</div><h3>${escapeHtml(q.question)}</h3>
       <div class="quiz-options">${options.map(({option,i}) => `<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${escapeHtml(option)}</button>`).join('')}</div></div></div>`
+  }
+
+  function renderSampleWalkthrough(exp: Experiment, steps: string[]) {
+    return '<section class="arrangement-walkthrough" id="arrangementPreview" aria-live="polite"><h3>Sample walkthrough</h3>'
+      + '<ol>' + steps.map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ol>'
+      + (exp.inputs.length ? '<p><strong>Sample input:</strong> ' + escapeHtml(exp.inputs.join(', ')) + '</p>' : '')
+      + '<strong>Expected output</strong><pre>' + escapeHtml(exp.result) + '</pre><small>Illustrates the arranged steps using the experiment’s sample data. Run the Code section to execute the program.</small></section>'
   }
 
   function renderGame(exp: Experiment) {
@@ -929,17 +938,23 @@ const flowchartData: FlowchartDefinition[] = [
       : attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const diff = progress.difficulty[state.language][state.game]
     const limit = progress.mistakes[state.language][state.game]
-    return `<section class="dashboard-card slide-game-card">
+    return `<section class="dashboard-card slide-game-card ${state.game === 'quiz' ? '' : 'html-learning-card'}">
       <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
       <div class="game-settings"><label>Difficulty Level<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Maximum Mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="game-stats"><div><span>Game XP</span><strong>${isGameComplete(state.game) ? '20' : '0'} / 20</strong></div><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
-      <div class="progress-track"><span style="width:${progressPercent}%"></span></div>
-      <div class="game-body-heading"><div><span class="eyebrow">CURRENT GAME</span><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
-      ${state.game === 'quiz' ? renderQuiz(attempt) : renderArrange(attempt, exp)}
-      ${state.game === 'quiz' ? '' : `<div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || (state.game === 'flowchart' && attempt.incorrectIds.length) || attempt.error ? 'error' : ''}">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Restart this attempt to try again.' : state.game === 'flowchart' && attempt.incorrectIds.length ? 'Incorrect block. Follow the arrows and choose the next step.' : attempt.complete ? 'Correct! This game is complete.' : '')}</div>`}
-      ${renderHintPanel(attempt, exp)}
-      <div class="game-controls">${attempt.complete || state.game === 'quiz' ? '' : `<button class="secondary" id="hintBtn">${attempt.hintLevel === 3 ? 'Hide hints' : '💡 Hint ' + ((attempt.hintLevel || 0) + 1) + '/3'}</button>`}<button class="secondary" id="restartActivityBtn">Restart</button></div>
+      <div class="game-body-heading"><div><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
+      ${state.game === 'quiz' ? `<div class="progress-track"><span style="width:${progressPercent}%"></span></div>${renderQuiz(attempt)}<div class="game-controls"><button class="secondary" id="restartActivityBtn">Restart</button></div>` : `
+        <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
+          <button type="button" class="secondary" id="restartActivityBtn">↻ Reset</button>
+          <button type="button" class="secondary" id="hintBtn" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>${attempt.hintLevel === 3 ? 'Hide hints' : '💡 Hint' + (attempt.hintLevel ? ' ' + (attempt.hintLevel + 1) + '/3' : '')}</button>
+          <button type="button" class="primary arrangement-run" id="runArrangementBtn" ${attempt.complete ? '' : 'disabled'}>▶ Run</button></div></div>
+        <div class="progress-track arrangement-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${attempt.answer.length}" aria-valuemax="${base.length}"><span style="width:${progressPercent}%"></span></div>
+        ${renderHintPanel(attempt, exp)}
+        <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || attempt.lastIncorrectId || attempt.error ? 'error' : ''}" role="status">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Reset this attempt to try again.' : attempt.lastIncorrectId ? 'Incorrect block. Try the next step or use Hint.' : '')}</div>
+        ${renderArrange(attempt, exp)}
+        ${attempt.runPreview && state.game !== 'code' ? renderSampleWalkthrough(exp, base) : ''}
+      `}
     </section>`
   }
 
@@ -1342,6 +1357,18 @@ const flowchartData: FlowchartDefinition[] = [
     })
 
     const attempt = ensureAttempt()
+    const topRun = document.querySelector<HTMLButtonElement>('#runArrangementBtn')
+    topRun?.addEventListener('click', () => {
+      if (!attempt.complete) return
+      if (state.game === 'code') {
+        document.querySelector<HTMLButtonElement>('#runCodeBtn')?.click()
+        document.querySelector('#codeRunStatus')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else {
+        attempt.runPreview = true
+        render()
+        document.querySelector('#arrangementPreview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    })
     const codeEditor = document.querySelector<HTMLTextAreaElement>('#codeEditor')
     const resizeCodeEditor = () => {
       if (!codeEditor) return
@@ -1420,6 +1447,7 @@ const flowchartData: FlowchartDefinition[] = [
       if (!editor || !status) return
 
       button.disabled = true
+      if (topRun) topRun.disabled = true
       editor.disabled = true
       if (input) input.disabled = true
       if (resetButton) resetButton.disabled = true
@@ -1466,11 +1494,12 @@ const flowchartData: FlowchartDefinition[] = [
       } finally {
         window.clearTimeout(timeout)
         button.disabled = false
+        if (topRun) topRun.disabled = false
         editor.disabled = false
         if (input) input.disabled = false
         if (resetButton) resetButton.disabled = false
         modificationButtons.forEach(item => item.disabled = false)
-        button.textContent = 'Run Code'
+        button.textContent = '▶ Run Edited Code'
       }
     })
     document.querySelectorAll('[data-block]').forEach(el => {

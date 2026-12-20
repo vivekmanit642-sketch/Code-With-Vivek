@@ -838,3 +838,82 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 .modification-status { color:#49278c; font-size:.83rem; margin:9px 0 0; overflow-wrap:anywhere; }
 @media(max-width:480px) { .learning-hint,.learning-modifications { padding:10px; } }
 
+
+
+/* Shared HTML-inspired learning layout: workspace first, controls above, and responsive blocks. */
+.html-learning-card { --board:#142136; --board-text:#a4e8b4; --board-muted:#a7b8cb; --action-orange:#e54822; }
+.html-learning-card .arrangement-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 14px 9px; flex-wrap:wrap; }
+.html-learning-card .block-count { flex:none; white-space:nowrap; font-size:13px; font-weight:600; padding:7px 11px; background:var(--workspace); border-radius:999px; color:var(--text); }
+.html-learning-card .arrangement-actions { display:flex; align-items:center; gap:7px; flex-wrap:nowrap; margin-left:auto; }
+.html-learning-card .arrangement-actions button { white-space:nowrap; min-height:42px; min-width:0; font-size:14px; font-weight:650; border-radius:10px; padding:9px 12px; }
+.html-learning-card .arrangement-run { background:var(--action-orange); border-color:var(--action-orange); color:#fff; font-weight:700; }
+.html-learning-card .arrangement-run:hover:not(:disabled) { background:#cf3818; border-color:#cf3818; }
+.html-learning-card .arrangement-actions button:disabled { opacity:.43; cursor:not-allowed; }
+.html-learning-card .arrangement-progress { height:6px; margin:0 14px 14px; }
+.html-learning-card .arrangement-progress span { background:var(--action-orange); }
+.html-learning-card .learning-hints { margin:0 14px 12px; }
+.html-learning-card .html-arrangement { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); align-items:start; padding:0 14px 12px; background:transparent; min-height:0; gap:14px; }
+.html-learning-card .html-arrangement .workspace-col { min-height:0; min-width:0; max-height:none; overflow:visible; padding:14px; border-radius:14px; }
+.html-learning-card .html-arrangement .arrangement-board { background:var(--board); color:var(--board-text); border:1px solid #20334d; }
+.html-learning-card .html-arrangement .arrangement-board .workspace-title { color:var(--board-muted); font-size:14px; font-weight:550; text-transform:none; letter-spacing:0; margin:0 0 12px; }
+.html-learning-card .html-arrangement .arrangement-available { background:transparent; border:0; padding:2px 0 0; }
+.html-learning-card .html-arrangement .arrangement-available .workspace-title { color:var(--text); font-size:18px; font-weight:750; line-height:1.25; letter-spacing:0; margin:0 0 10px; }
+.html-learning-card .arrangement-board .answer-list { gap:9px; }
+.html-learning-card .arrangement-board .answer-slot { display:flex; align-items:center; gap:12px; border:0; border-radius:8px; background:transparent; padding:4px 2px; min-height:43px; color:var(--board-text); }
+.html-learning-card .arrangement-board .answer-slot.filled { background:transparent; border:0; }
+.html-learning-card .arrangement-board .slot-number { background:transparent; color:var(--board-muted); flex:0 0 23px; font-size:14px; }
+.html-learning-card .arrangement-board .blank-block { flex:1; min-width:0; min-height:38px; border:1px dashed #69809b; border-radius:8px; background:#192b43; }
+.html-learning-card .arrangement-board .placed-check { margin-left:auto; flex:0 0 22px; color:#86efac; text-align:center; font-weight:800; font-size:21px; }
+.html-learning-card .arrangement-board .arranged-text { flex:1; min-width:0; font-size:16px; line-height:1.5; overflow-wrap:anywhere; }
+.html-learning-card .arrangement-board .code-arranged-fragment { flex:1; min-width:0; margin:0; font:15px/1.6 "SFMono-Regular",Consolas,"Liberation Mono",monospace; color:var(--board-text); overflow-wrap:anywhere; white-space:pre-wrap; }
+.html-learning-card .arrangement-board .code-arranged-fragment span { color:inherit; }
+.html-learning-card .arrangement-available .code-block,.html-learning-card .arrangement-available .flowchart-block-button { min-height:46px; width:100%; padding:10px 12px; border-radius:11px; line-height:1.5; font-size:15px; background:var(--slot); }
+.html-learning-card .arrangement-available .algorithm-choice { font-family:inherit; }
+.html-learning-card .arrangement-available .code-arrangement-block pre { font:15px/1.5 "SFMono-Regular",Consolas,"Liberation Mono",monospace; }
+.html-learning-card .arrangement-available .code-block.incorrect,.html-learning-card .arrangement-available .flowchart-block-button.incorrect { background:#fee2e2;color:#991b1b;border-color:#ef4444; }
+.html-learning-card .arrangement-available .incorrect pre span { color:inherit; }
+.html-learning-card .arrangement-done { color:#166534; background:#d9fbe6; border:1px solid #94d3a5; border-radius:12px; padding:16px 12px; font-size:16px; font-weight:600; text-align:center; }
+.html-learning-card .flowchart-result .flowchart-placeholder rect { fill:#192b43; stroke:#69809b; }
+.html-learning-card .flowchart-result .flowchart-placeholder text { fill:var(--board-muted); }
+.html-learning-card .flowchart-node.node-placed.shape-terminator ellipse,.html-learning-card .flowchart-block-button.shape-terminator:not(.incorrect) { fill:#bbf7d0; stroke:#82d6a1; background:#bbf7d0; color:#14532d; border-color:#82d6a1; }
+.html-learning-card .flowchart-node.node-placed.shape-inputOutput polygon,.html-learning-card .flowchart-block-button.shape-inputOutput:not(.incorrect) { fill:#bfdbfe; stroke:#93bdf4; background:#bfdbfe; color:#1e40af; border-color:#93bdf4; }
+.html-learning-card .flowchart-node.node-placed.shape-process rect,.html-learning-card .flowchart-node.node-placed.shape-predefinedProcess rect,.html-learning-card .flowchart-block-button.shape-process:not(.incorrect),.html-learning-card .flowchart-block-button.shape-predefinedProcess:not(.incorrect) { fill:#fef3c7; stroke:#e9c66e; background:#fef3c7; color:#92400e; border-color:#e9c66e; }
+.html-learning-card .flowchart-node.node-placed.shape-decision polygon,.html-learning-card .flowchart-block-button.shape-decision:not(.incorrect) { fill:#e9d5ff; stroke:#c4a4ef; background:#e9d5ff; color:#6b21a8; border-color:#c4a4ef; }
+.html-learning-card .flowchart-node.node-placed.shape-connector circle,.html-learning-card .flowchart-block-button.shape-connector:not(.incorrect) { fill:#cffafe; stroke:#7ed6e5; background:#cffafe; color:#155e75; border-color:#7ed6e5; }
+.html-learning-card .flowchart-node.node-placed.shape-terminator text { fill:#14532d; }
+.html-learning-card .flowchart-node.node-placed.shape-inputOutput text { fill:#1e40af; }
+.html-learning-card .flowchart-node.node-placed.shape-process text,.html-learning-card .flowchart-node.node-placed.shape-predefinedProcess text { fill:#92400e; }
+.html-learning-card .flowchart-node.node-placed.shape-decision text { fill:#6b21a8; }
+.html-learning-card .flowchart-node.node-placed.shape-connector text { fill:#155e75; }
+.html-learning-card .flowchart-node.node-placed.shape-predefinedProcess .process-edge { stroke:#92400e; }
+.html-learning-card .flowchart-edge-label { fill:#fcd34d; }
+.html-learning-card .flowchart-block-button.shape-terminator { border-radius:999px; justify-content:center; }
+.html-learning-card .code-complete-workspace { background:transparent; }
+.html-learning-card .code-playground { border-radius:15px; padding:16px; }
+.html-learning-card .code-playground-heading h3 { margin:0 0 8px; font-size:21px; }
+.html-learning-card .editor-language { display:inline-block; padding:3px 10px; border-radius:999px; background:var(--workspace); color:var(--text); font-size:13px; }
+.html-learning-card .editor-instruction { margin:0 0 12px; color:var(--secondary); font-size:14px; }
+.html-learning-card .code-playground-fields { grid-template-columns:minmax(0,1fr); }
+.html-learning-card .code-playground-fields textarea { background:var(--board); color:var(--board-text); border:1px solid #33465f; border-radius:11px; font:15px/1.6 "SFMono-Regular",Consolas,"Liberation Mono",monospace; }
+.html-learning-card #codeEditor { min-height:170px; max-height:60vh; overflow:auto; }
+.html-learning-card .code-playground-actions button { border-radius:10px; font-size:14px; min-height:44px; }
+.html-learning-card .code-run-status { background:var(--board); color:var(--board-text); font-size:15px; }
+.html-learning-card .code-run-status[data-state=error] { color:#fecaca; }
+.html-learning-card .arrangement-walkthrough { margin:0 14px 14px; padding:16px; background:var(--slot); border:1px solid var(--border); border-radius:14px; }
+.html-learning-card .arrangement-walkthrough h3 { margin:0 0 8px; }
+.html-learning-card .arrangement-walkthrough ol { padding-left:24px; line-height:1.7; }
+.html-learning-card .arrangement-walkthrough pre { padding:12px; border-radius:9px; background:var(--board); color:var(--board-text); white-space:pre-wrap; overflow-wrap:anywhere; }
+.html-learning-card .arrangement-walkthrough small { color:var(--secondary); }
+.mobile-preview .html-learning-card .html-arrangement { grid-template-columns:minmax(0,1fr); }
+@media(max-width:760px) {
+  .html-learning-card .html-arrangement { grid-template-columns:minmax(0,1fr); gap:16px; padding:0 10px 12px; }
+  .html-learning-card .html-arrangement .workspace-col { padding:13px; }
+  .html-learning-card .html-arrangement .arrangement-available { padding:0; }
+  .html-learning-card .arrangement-toolbar { margin-inline:10px; gap:6px; }
+  .html-learning-card .arrangement-progress,.html-learning-card .learning-hints { margin-inline:10px; }
+  .html-learning-card .arrangement-actions button { padding:8px 9px; font-size:13px; }
+  .html-learning-card .block-count { font-size:12px; padding:6px 8px; }
+  .html-learning-card .code-playground { padding:12px; }
+  .html-learning-card .code-playground-heading h3 { font-size:20px; }
+}
+@media(max-width:340px) { .html-learning-card .arrangement-actions { flex:1 1 100%; } .html-learning-card .arrangement-actions button { flex:1; } }
