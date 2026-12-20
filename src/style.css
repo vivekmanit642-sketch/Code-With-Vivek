@@ -1079,3 +1079,7 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
  .intro-learning-grid .intro-code-list { max-height:270px; }
  .slide-main-heading { scroll-margin-top:95px; min-height:35px; padding-bottom:3px; }
 }
+
+/* Algorithm placed blocks use color instead of a separate check glyph; code ticks stay unchanged. */
+.html-learning-card .algorithm-workspace .arrangement-board .answer-slot.filled .arranged-text { color:#14532d; background:#bbf7d0; border:1px solid #82d6a1; border-radius:8px; padding:8px 11px; font-weight:600; }
+.html-learning-card .algorithm-workspace .arrangement-board .answer-slot.filled { gap:10px; }

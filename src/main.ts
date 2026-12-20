@@ -821,7 +821,7 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="workspace-col arrangement-board"><div class="workspace-title">Your Algorithm</div>
       <div class="answer-list">${base.map((_: string, i: number) => {
         const item = attempt.answer[i]
-        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="arranged-text">${escapeHtml(item.text)}</span><span class="placed-check" aria-label="Correct">✓</span>` : '<span class="blank-block" aria-label="Empty block"></span>'}</div>`
+        return `<div class="answer-slot ${item ? 'filled' : ''}" data-slot="${i}"><span class="slot-number">${i + 1}</span>${item ? `<span class="arranged-text">${escapeHtml(item.text)}</span><span class="sr-only">Correct</span>` : '<span class="blank-block" aria-label="Empty block"></span>'}</div>`
       }).join('')}</div></div>
       <div class="workspace-col arrangement-available"><div class="workspace-title">Available Algorithm Blocks</div>
       <div class="block-list">${attempt.available.map((item: any) => `<button class="code-block algorithm-choice ${attempt.lastIncorrectId === item.id ? 'incorrect' : ''}" draggable="true" data-block="${item.id}" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}><span>${escapeHtml(item.text)}</span></button>`).join('') || '<div class="arrangement-done" role="status">✓ All algorithm blocks completed!</div>'}</div></div></div>`
