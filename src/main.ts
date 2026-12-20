@@ -1,4 +1,5 @@
 import './style.css'
+import { runLocalProgram } from './local-runner'
 import { applyModification, modificationsFor, stepConcept } from './learning-assist'
 import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 
@@ -985,7 +986,7 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="editor-output"><h4>Output</h4><div class="code-run-status" id="codeRunStatus" data-state="${attempt.outputState || 'idle'}" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(attempt.outputText || 'Select Run Edited Code to see the output.')}</div></div>
       <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">↻ Restore Code</button></div>
       ${renderModifications(exp)}
-      <p class="code-playground-note">${hasProgramInput ? 'Code and input are sent to Judge0 to run.' : 'Code is sent to Judge0 to run.'} Do not enter private information.</p>
+      <p class="code-playground-note">Basic programs execute locally in your browser. Advanced code requires the online compiler (Judge0); do not enter private information.</p>
     </section>`
   }
 
@@ -1556,10 +1557,18 @@ const flowchartData: FlowchartDefinition[] = [
       const modificationButtons = document.querySelectorAll<HTMLButtonElement>('[data-modification]')
       modificationButtons.forEach(item => item.disabled = true)
       button.textContent = 'Running…'
-      setEditorOutput('running', 'Sending program to Judge0…')
+      setEditorOutput('running', 'Running program…')
       const controller = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 30000)
+      let unsupportedReason = ''
       try {
+        const local = runLocalProgram(state.language, editor.value, input?.value || '')
+        if (local.kind !== 'unsupported') {
+          setEditorOutput(local.kind, local.kind === 'success' ? `✓ Browser learning runner · Program output:\n\n${local.output || '(No output)'}` : `Program error · Browser learning runner\n\n${local.output}`)
+          return
+        }
+        unsupportedReason = local.output
+        setEditorOutput('running', 'Advanced code: connecting to the online compiler…')
         const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1587,9 +1596,7 @@ const flowchartData: FlowchartDefinition[] = [
         const runStatus = result.status?.description || 'Execution finished'
         setEditorOutput(runStatus === 'Accepted' ? 'success' : 'error', `${runStatus === 'Accepted' ? '✓ ' : ''}${runStatus}${result.time ? ` · ${result.time}s` : ''}\n\n${resultParts.join('\n\n') || '(No output)'}`)
       } catch (error) {
-        setEditorOutput('error', error instanceof DOMException && error.name === 'AbortError'
-          ? 'Run failed: the compiler request timed out. Please try again.'
-          : `Run failed: ${error instanceof Error ? error.message : 'The compiler could not run this program.'}`)
+        setEditorOutput('error', `Online compiler unavailable. ${unsupportedReason || 'This program needs the full compiler.'}\n\n${error instanceof DOMException && error.name === 'AbortError' ? 'Connection timed out.' : error instanceof Error ? error.message : 'Connection failed.'}\nBasic input, output and arithmetic programs can run locally.`)
       } finally {
         window.clearTimeout(timeout)
         button.disabled = false
