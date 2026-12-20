@@ -816,3 +816,25 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 @media (prefers-reduced-motion:reduce) {
   .slide-enter-forward,.slide-enter-backward,.mission-visual-stage { animation:none; }
 }
+
+
+/* Progressive learning hints and one-click code changes */
+.learning-hints { display:grid; gap:8px; margin:12px 0; }
+.learning-hint { display:grid; gap:5px; padding:12px 14px; border-radius:10px; border:1px solid; line-height:1.45; min-width:0; }
+.learning-hint strong { font-size:.92rem; }
+.learning-hint span,.learning-hint code { font-size:.9rem; overflow-wrap:anywhere; white-space:pre-wrap; }
+.learning-hint.hint-concept { background:#e8f2ff; color:#17488c; border-color:#93bcef; }
+.learning-hint.hint-direction { background:#fff3d6; color:#704800; border-color:#efc96e; }
+.learning-hint.hint-answer { background:#e6f6ea; color:#125a2e; border-color:#8aca9d; }
+.learning-modifications { background:#f2eaff; color:#49278c; border:1px solid #c4b5fd; padding:12px; border-radius:12px; margin:12px 0; }
+.learning-modifications h4 { margin:0 0 10px; font-size:1rem; color:#49278c; }
+.modification-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:8px; }
+.modification-choice { display:flex; flex-direction:column; text-align:left; gap:4px; min-width:0; min-height:52px; border:1px solid #b6a4eb; background:#fff; color:#48258c; padding:10px 12px; border-radius:9px; white-space:normal; cursor:pointer; }
+.modification-choice small { color:#645187; line-height:1.35; font-size:.8rem; }
+.modification-choice:hover,.modification-choice:focus-visible { border-color:#6d28d9; outline:2px solid #a78bfa; outline-offset:1px; }
+.modification-choice.applied { background:#e4f7e9; color:#125a2e; border-color:#62af79; }
+.modification-choice.applied small { color:#255c37; }
+.modification-choice:disabled { opacity:.6; cursor:not-allowed; }
+.modification-status { color:#49278c; font-size:.83rem; margin:9px 0 0; overflow-wrap:anywhere; }
+@media(max-width:480px) { .learning-hint,.learning-modifications { padding:10px; } }
+
