@@ -1,4 +1,5 @@
 import './style.css'
+import { renderOopLab, bindOopLab } from './oop-lab'
 import { runLocalProgram } from './local-runner'
 import { applyModification, modificationsFor, stepConcept } from './learning-assist'
 import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
@@ -279,6 +280,7 @@ const flowchartData: FlowchartDefinition[] = [
   const saved = localStorage.getItem('codeWithVivekProgress')
   let progress: Progress = saved ? { ...defaultProgress(), ...JSON.parse(saved) } : defaultProgress()
   const state = {
+    chapter: 1,
     language: 'C' as Language,
     colorTheme: savedColorTheme(),
     layoutDensity: (layoutDensities.includes(localStorage.getItem('codeWithVivekLayout') as LayoutDensity)
@@ -421,9 +423,9 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderSelects() {
-    return `<div class="control-row compact-lesson-selects">
-      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option>01 · Programming Basics</option></select></label>
-      <label><span class="sr-only">Experiment</span><select id="experimentSelect" aria-label="Experiment">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${escapeHtml(e.title)}</option>`).join('')}</select></label>
+    return `<div class="control-row compact-lesson-selects ${state.chapter === 2 ? 'oop-chapter-select' : ''}">
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option><option value="2" ${state.chapter === 2 ? 'selected' : ''}>02 · OOP Practical Lab</option></select></label>
+      ${state.chapter === 1 ? `<label><span class="sr-only">Experiment</span><select id="experimentSelect" aria-label="Experiment">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${escapeHtml(e.title)}</option>`).join('')}</select></label>` : ''}
     </div>`
   }
 
@@ -674,7 +676,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
+    return `<section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
       <div class="experiment-grid">${experiments.map(exp => {
         const completed = experimentComplete(exp.no)
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
@@ -1284,7 +1286,7 @@ const flowchartData: FlowchartDefinition[] = [
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
     else if (state.nav === 'battle') page = renderBattle()
-    else page = renderSlideFlow(exp)
+    else page = state.chapter === 2 ? renderOopLab() : renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
       ${renderNav()}
@@ -1298,6 +1300,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
     document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
     bindEvents()
+    if (state.nav === 'games' && state.chapter === 2) bindOopLab()
   }
 
   function completeGame() {
@@ -1315,6 +1318,16 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelector('#chapterSelect')?.addEventListener('change', event => {
+      state.chapter = Number((event.target as HTMLSelectElement).value)
+      state.mobilePickerOpen = false
+      render()
+    })
+    document.querySelector('#openOopLab')?.addEventListener('click', () => {
+      state.chapter = 2
+      state.nav = 'games'
+      render()
+    })
     document.querySelectorAll<HTMLElement>('[data-battle-language]').forEach(el => el.addEventListener('click', () => {
       state.battle.languageChoice = el.dataset.battleLanguage as Language | 'Random'
       render()
@@ -1366,6 +1379,7 @@ const flowchartData: FlowchartDefinition[] = [
     })
     document.querySelectorAll('[data-mobile-experiment]').forEach(el => el.addEventListener('click', () => {
       if (state.battle.active) stopBattleTimers()
+      state.chapter = 1
       state.experiment = Number((el as HTMLElement).dataset.mobileExperiment)
       state.nav = 'games'
       state.game = 'algorithm'
@@ -1388,6 +1402,7 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     }))
     document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
+      state.chapter = 1
       state.experiment = Number((el as HTMLElement).dataset.exp)
       state.nav = 'games'
       state.slide = 1
@@ -1449,6 +1464,7 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     })
 
+    if (state.nav === 'games' && state.chapter === 2) return
     const attempt = ensureAttempt()
     const topRun = document.querySelector<HTMLButtonElement>('#runArrangementBtn')
     topRun?.addEventListener('click', () => {
@@ -1830,4 +1846,5 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   render()
+
 
