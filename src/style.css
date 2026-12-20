@@ -1184,3 +1184,43 @@ footer { min-height:54px; display:grid; place-items:center; color:var(--secondar
 
 /* Battle language and per-turn speed score */
 .battle-language-select{display:grid;gap:8px;margin:14px 0;text-align:left}.battle-language-options{display:flex;flex-wrap:wrap;gap:7px}.battle-language-option{flex:1 1 auto;padding:9px 12px;border:1px solid var(--border);background:var(--workspace);color:var(--text);border-radius:10px;font-weight:700;cursor:pointer}.battle-language-option.selected{background:var(--active);border-color:var(--active);color:#fff}.battle-language-badge{font-size:.78rem;font-weight:800;color:var(--text);background:var(--workspace);border:1px solid var(--border);border-radius:9px;padding:5px 8px;white-space:nowrap}.battle-response{font-size:.78rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--secondary)}.battle-response[data-bonus="5"]{color:var(--correct)}.battle-response[data-bonus="3"],.battle-response[data-bonus="1"]{color:var(--hint)}.battle-turn-row,.battle-heading-right{flex-wrap:wrap;gap:6px}
+
+/* Professional compact shell, matching the light HTML learning workspace. */
+:root[data-theme="light"]{--outer:#f4f6f8;--main:#fff;--panel:#fff;--workspace:#f4f6f8;--available:#f2f5f8;--slot:#fff;--border:#d7dfe8;--text:#20262e;--secondary:#60718b;--active:#e84925;--progress:#e84925}
+.app-shell .professional-topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;position:sticky;top:0;align-items:center;gap:8px!important;padding:8px 14px!important;min-height:52px!important;background:var(--panel);border-bottom:1px solid var(--border);box-shadow:none}
+.app-shell .professional-topbar .brand{min-width:0;justify-self:start;order:0;gap:7px}
+.app-shell .professional-topbar .brand-logo{width:30px;height:30px;flex:0 0 30px;background:#142136;border-radius:8px;font-size:11px}
+.app-shell .professional-topbar .brand-title{font-size:16px;font-weight:750;letter-spacing:-.3px;line-height:1.2}
+.app-shell .professional-topbar .preview-toggle{display:flex!important;justify-self:end;width:auto!important;gap:2px;padding:2px;border-radius:9px;background:var(--workspace)}
+.app-shell .professional-topbar .preview-toggle button{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 9px;min-height:38px;font-size:12px;white-space:nowrap}
+.app-shell .professional-topbar .preview-toggle button.active{background:#142136;color:#fff}
+.app-shell .professional-topbar .theme-control{grid-column:auto!important;min-width:0!important;width:100px!important;justify-self:end;margin:0}
+.app-shell .professional-topbar .theme-control select{width:100%;min-height:42px!important;padding:6px 22px 6px 8px;font-size:12px;border-radius:9px}
+.app-shell .nav{gap:4px;padding:5px 12px!important;background:var(--panel);border-bottom:1px solid var(--border)}
+.app-shell .nav button{min-height:40px!important;padding:6px 4px!important;border-radius:8px;font-size:13px;font-weight:650;white-space:nowrap}
+:root[data-theme="light"] .app-shell .nav button.active{background:#fff0e9;color:#bd3617;border-color:#f3c4b2}
+.app-shell .compact-lesson-selects{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)!important;gap:7px!important;padding:6px 12px 0!important;margin:0!important}
+.app-shell .compact-lesson-selects label{min-width:0;gap:0}
+.app-shell .compact-lesson-selects select{min-height:42px!important;min-width:0;width:100%;font-size:13px!important;padding:7px 22px 7px 9px;border-radius:9px;text-overflow:ellipsis}
+.app-shell .slide-layout{margin-top:6px!important;gap:5px!important}
+.app-shell .slide-quick-nav{padding:4px!important;gap:4px!important;border-radius:10px;background:var(--panel)}
+.app-shell .slide-quick-link{min-height:42px!important;flex-direction:row!important;gap:4px!important;font-size:13px;white-space:nowrap}
+.app-shell .quick-nav-icon{font-size:15px!important}
+.app-shell .slide-language-select select{min-height:42px!important}
+.app-shell .compact-slide-anchor{height:0!important;min-height:0!important;padding:0!important;margin:0!important;scroll-margin-top:64px}
+.app-shell .experiment-meta{padding:10px 12px!important;gap:8px!important;min-height:0!important}
+.app-shell .experiment-meta h1{font-size:clamp(18px,2.4vw,24px)!important;line-height:1.25;margin:0}
+.app-shell .game-settings{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:5px 12px!important}
+.app-shell .game-settings label{font-size:12px;gap:3px}
+.app-shell .game-settings select{min-height:40px!important}
+.app-shell .compact-game-stats{display:flex!important;gap:8px!important;padding:4px 12px!important;flex-wrap:wrap}
+.app-shell .compact-game-stats div{display:flex;align-items:center;gap:6px;min-height:0!important;padding:4px 9px!important;border-radius:999px;background:var(--workspace);border:0;font-size:12px}
+.app-shell .compact-game-stats div strong{font-size:13px!important}
+.app-shell .game-body-heading{padding-block:4px!important}
+.app-shell .account-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px;padding:8px 12px}
+.app-shell .account-stats .stat{min-height:44px;flex-wrap:wrap;gap:3px;padding:8px}
+.profile-settings{border-top:1px solid var(--border);margin-top:18px;padding-top:12px;display:grid;gap:10px}.profile-settings h3{margin:0}.profile-settings label{display:flex;align-items:center;justify-content:space-between;gap:10px}.profile-app-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mobile-preview .professional-topbar .brand-logo{display:none}.mobile-preview .professional-topbar .brand-title{font-size:14px}.mobile-preview .professional-topbar{padding:6px 8px!important;gap:5px!important}.mobile-preview .professional-topbar .preview-toggle button{padding-inline:7px}.mobile-preview .professional-topbar .theme-control{width:88px!important}.mobile-preview .professional-topbar .preview-toggle button span{display:none}
+.mobile-preview .slide-quick-link .quick-nav-icon{display:none}.mobile-preview .slide-quick-link{font-size:12px}
+@media(max-width:760px){.app-shell .professional-topbar{padding:6px 8px!important;gap:5px!important}.app-shell .professional-topbar .brand-logo{display:none}.app-shell .professional-topbar .brand-title{font-size:14px}.app-shell .professional-topbar .preview-toggle button{padding-inline:7px}.app-shell .professional-topbar .preview-toggle button span{display:none}.app-shell .professional-topbar .theme-control{width:88px!important}.app-shell .nav{padding-inline:8px!important}.app-shell .nav button{font-size:12px!important}.app-shell .compact-lesson-selects{padding-inline:8px!important;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important}.app-shell .slide-quick-link{font-size:12px!important}.app-shell .slide-quick-link .quick-nav-icon{display:none}.app-shell .game-settings,.app-shell .compact-game-stats{padding-inline:8px!important}}
+@media(max-width:350px){.app-shell .professional-topbar .brand-title{font-size:12px}.app-shell .professional-topbar .preview-toggle button{padding-inline:5px}.app-shell .professional-topbar .theme-control{width:80px!important}.app-shell .slide-quick-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}}

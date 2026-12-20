@@ -396,40 +396,33 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function logo() {
-    return `<div class="brand"><div class="brand-logo">&lt;/&gt;</div><div><div class="brand-title">Code with Vivek</div><div class="brand-tagline">Learn · Play · Code · Achieve</div></div></div>`
+    return `<div class="brand"><div class="brand-logo" aria-hidden="true">&lt;/&gt;</div><div class="brand-title">Code with Vivek</div></div>`
   }
 
   function renderHeader() {
-    return `<header class="topbar">
-      <div class="preview-toggle"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website" aria-label="${state.view === 'mobile' ? 'Back to Website' : 'Website View'}"><span class="view-label-full">${state.view === 'mobile' ? 'Back to Website' : 'Website View'}</span><span class="view-label-short" aria-hidden="true">Web</span></button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile" aria-label="Mobile App View"><span class="view-label-full">Mobile App View</span><span class="view-label-short" aria-hidden="true">App</span></button>${renderThemeSelect()}</div>
+    return `<header class="topbar professional-topbar">
       ${logo()}
-      <div class="header-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div>
+      <div class="preview-toggle" aria-label="Display mode"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website" aria-pressed="${state.view === 'website'}" aria-label="Website View" title="Website View"><span aria-hidden="true">▣</span> Web</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile" aria-pressed="${state.view === 'mobile'}" aria-label="Mobile App View" title="Mobile App View"><span aria-hidden="true">▯</span> App</button></div>
+      ${renderThemeSelect()}
     </header>`
   }
 
   function renderThemeSelect() {
-    return `<label class="theme-control"><span class="sr-only">Color Theme</span><select data-appearance="theme" aria-label="Color Theme">${colorThemes.map(theme => `<option ${theme === state.colorTheme ? 'selected' : ''}>${theme}</option>`).join('')}</select></label>`
+    return `<label class="theme-control" title="Color Theme"><span class="sr-only">Color Theme</span><select data-appearance="theme" aria-label="Color Theme">${colorThemes.map(theme => `<option ${theme === state.colorTheme ? 'selected' : ''}>${theme}</option>`).join('')}</select></label>`
   }
 
   function renderStats() {
-    return `<section class="stats-row">
-      <div class="stat"><span>Completed Experiments</span><strong>${completedCount()}</strong></div>
+    return `<section class="stats-row account-stats" aria-label="Learning progress">
+      <div class="stat"><span>Completed</span><strong>${completedCount()}</strong></div>
       <div class="stat"><span>Score</span><strong>${progress.xp[state.language] || 0}</strong></div>
       <div class="stat"><span>Certificates</span><strong>0 / 3</strong></div>
     </section>`
   }
 
   function renderSelects() {
-    if (state.view === 'mobile' || window.matchMedia('(max-width:760px)').matches) {
-      return `<button class="mobile-selection-summary" id="mobileSelectionSummary" type="button">
-        <span><small>${state.language} · Chapter 01 · Select Experiment</small><strong>${String(state.experiment).padStart(3, '0')} · ${escapeHtml(experiments[state.experiment - 1].title)}</strong></span>
-        <span class="mobile-selection-chevron">⌄</span>
-      </button>`
-    }
-    return `<div class="control-row ${state.nav === 'games' ? 'with-experiment' : ''}">
-      ${renderAppearanceSettings()}
-      <label>Chapter<select id="chapterSelect"><option>01 — Programming Basics</option></select></label>
-      ${state.nav === 'games' ? `<label>Experiment<select id="experimentSelect">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${e.title}</option>`).join('')}</select></label>` : ''}
+    return `<div class="control-row compact-lesson-selects">
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option>01 · Programming Basics</option></select></label>
+      <label><span class="sr-only">Experiment</span><select id="experimentSelect" aria-label="Experiment">${experiments.map(e => `<option value="${e.no}" ${e.no === state.experiment ? 'selected' : ''}>${String(e.no).padStart(3,'0')} · ${escapeHtml(e.title)}</option>`).join('')}</select></label>
     </div>`
   }
 
@@ -696,7 +689,7 @@ const flowchartData: FlowchartDefinition[] = [
         <label>Enrollment Number<input id="profileEnrollment" value="${escapeHtml(progress.profile.enrollment)}" placeholder="Optional"></label>
         <label>Institution Name<input id="profileInstitution" value="${escapeHtml(progress.profile.institution)}" placeholder="Optional"></label>
         <button class="primary" id="saveProfile">Save Profile</button>
-      </div></section>`
+      </div><div class="profile-settings"><h3>Appearance &amp; app</h3>${renderAppearanceSettings()}<div class="profile-app-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div></div></section>`
   }
 
   function renderAwards() {
@@ -1028,9 +1021,9 @@ const flowchartData: FlowchartDefinition[] = [
     const limit = progress.mistakes[state.language][state.game]
     return `<section class="dashboard-card slide-game-card ${state.game === 'quiz' ? '' : 'html-learning-card'}">
       <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
-      <div class="game-settings"><label>Difficulty Level<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Maximum Mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-      <div class="game-stats"><div><span>Game XP</span><strong>${isGameComplete(state.game) ? '20' : '0'} / 20</strong></div><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
+      <div class="game-settings"><label>Difficulty<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Max mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <div class="game-stats compact-game-stats"><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
       <div class="game-body-heading"><div><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? `<div class="progress-track"><span style="width:${progressPercent}%"></span></div>${renderQuiz(attempt)}<div class="game-controls"><button class="secondary" id="restartActivityBtn">Restart</button></div>` : `
         <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
@@ -1262,9 +1255,7 @@ const flowchartData: FlowchartDefinition[] = [
     return `<div class="slide-layout">
       ${renderSlideQuickNav()}
       <div class="slide-main">
-        <div class="slide-main-heading"><div><span class="eyebrow">EXPERIMENT ${String(exp.no).padStart(3, '0')} · SLIDE ${state.slide} OF ${slideSteps.length}</span><h2>${step.title}</h2></div>
-          <div class="slide-progress-dots" aria-label="Slide ${state.slide} of ${slideSteps.length}">${slideSteps.map((_, index) => `<span class="${index + 1 === state.slide ? 'active' : index + 1 < state.slide ? 'visited' : ''}"></span>`).join('')}</div>
-        </div>
+        <div class="slide-main-heading compact-slide-anchor"><h2 class="sr-only">${step.title}</h2></div>
         <div class="slide-stage slide-enter-${state.slideDirection}" data-slide-content="${state.slide}">${content}</div>
         ${renderReferenceCode(exp)}
         <div class="slide-navigation" aria-label="Slide navigation"><button class="secondary nav-previous" id="prevSlide" aria-label="Previous Slide" ${state.slide === 1 ? 'disabled' : ''}><span aria-hidden="true">←</span> Previous</button><span class="slide-number" aria-label="Slide ${state.slide} of ${slideSteps.length}">${state.slide} / ${slideSteps.length}</span><button class="primary nav-next" id="nextSlide" aria-label="Next Slide" ${state.slide === slideSteps.length ? 'disabled' : ''}>Next <span aria-hidden="true">→</span></button></div>
@@ -1295,9 +1286,9 @@ const flowchartData: FlowchartDefinition[] = [
     else page = renderSlideFlow(exp)
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
-      ${state.nav === 'battle' && state.battle.active ? '' : renderStats()}
-      ${state.nav === 'battle' && state.battle.active ? '' : renderSelects()}
       ${renderNav()}
+      ${state.nav === 'games' ? renderSelects() : ''}
+      ${state.nav === 'awards' || state.nav === 'profile' ? renderStats() : ''}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
     </main>
