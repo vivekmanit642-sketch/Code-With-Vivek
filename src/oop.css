@@ -106,3 +106,22 @@
   .app-shell:not(.mobile-preview):has(> #oopLabRoot) > footer {grid-row:11;}
   .app-shell:not(.mobile-preview) .experiment-grid {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
+
+
+/* Keep the desktop sidebar independent of the activity content height. */
+@media (min-width:1100px) {
+  .app-shell:not(.mobile-preview) > #oopLabRoot > .oop-selects {grid-row:3/11;align-self:start;margin-top:78px;}
+  .app-shell:not(.mobile-preview) > #oopLabRoot > .oop-tabs {grid-row:3/11;align-self:start;margin-top:252px;}
+  .app-shell:not(.mobile-preview):has(#oopLab) > #oopLabRoot > .oop-tabs {margin-top:328px;}
+}
+/* App preview uses the same compact controls as a real phone. */
+.app-shell.mobile-preview .nav {grid-template-columns:repeat(3,minmax(0,1fr));}
+.app-shell.mobile-preview .nav button {white-space:normal;font-size:12px!important;}
+.app-shell.mobile-preview .oop-lab {padding:12px;margin-inline:10px;}
+.app-shell.mobile-preview .oop-tabs:not(.dsa-tabs) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+.app-shell.mobile-preview .oop-tabs button {min-width:0;font-size:11px;padding-inline:3px;}
+.app-shell.mobile-preview .dsa-tabs {grid-template-columns:repeat(3,minmax(0,1fr));}
+.app-shell.mobile-preview .oop-workspace {padding:10px;}
+.app-shell.mobile-preview .oop-workspace > .oop-actions:has([data-oop-action="reset"]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+.app-shell.mobile-preview .oop-workspace > .oop-actions:has([data-oop-action="reset"]) > span {grid-column:1/-1;}
+.app-shell.mobile-preview .oop-workspace > .oop-actions:has([data-oop-action="reset"]) > button {padding-inline:4px;font-size:12px;}
