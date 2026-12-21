@@ -1,10 +1,90 @@
-import { oopSpecs, type OopLanguage } from './oop-content'
+import { oopSpecs, type OopLanguage, type OopSpec } from './oop-content'
 import './oop.css'
 import { ppsLanguageSource, ppsEquivalence } from './pps-languages'
 import { runLocalProgram } from './local-runner'
 import { modificationsFor, applyModification } from './learning-assist'
 import { createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 import { ppsSpecs, type PpsSpec } from './pps-content'
+export type LabModification={label:string;code:string;output:(input:string)=>string;fixedInput?:string}
+const quote=(s:string)=>JSON.stringify(s)
+const examples:Record<string,string[]>={
+ '1-2':['7 3','12 4','5 0','-9 2'],
+ '1-3':['1','3','0','4.5'],
+ '1-4':['30','31','0','365'],
+ '1-5':['123','999','101','456'],
+ '1-7':['0','37','-40','50'],
+ '1-8':['1000 1 5','2500 2 4','10000 3 7','1500 0 6'],
+ '1-9':['0','15.75','100','0.99'],
+ '2-1':['9 2 3','1 9 3','1 2 9','5 5 5'],
+ '2-2':['A','z','9','#'],
+ '2-3':['95','75','45','0'],
+ '2-4':['35','39','40','90'],
+ '2-5':['1','6','12','20'],
+ '2-6':['0','1','5','8'],
+ '2-7':['123','1000','909','7'],
+ '2-8':['1 8 4','2 8 4','3','9'],
+ '2-10':['153','370','407','100'],
+ '2-11':['1','3','6','8'],
+ '2-12A':['1','2','4','6'],'2-12B':['1','2','4','6'],'2-13A':['1','2','4','6'],'2-13B':['1','2','4','6'],
+ '3-1':['1 2 3 4 5 6 7 8 9 10','9 8 7 6 5 4 3 2 1 0','5 5 3 3 2 2 1 1 0 0','-5 -4 -3 -2 -1 0 1 2 3 4'],
+ '3-2':['1 8','4 9 2 9 1','5 -8 -2 -9 -3 -7','3 5 5 5'],
+ '3-3':['4 2 4 6 8','4 1 3 5 7','5 0 -1 -2 3 4','1 0'],
+ '3-4':['1 2 3 4 0 0 0 0','1 2 3 4 4 3 2 1','-1 -2 -3 -4 1 2 3 4','2 0 0 2 1 0 0 1'],
+ '3-5':['1 2 3 4 5 6 7 8 9','-1 -2 -3 -4 -5 -6 -7 -8 -9','0 0 0 0 0 0 0 0 0','-1 0 1 -2 0 2 -3 0 3'],
+ '3-6A':['Python Lab','Hello World','12345','Code With Vivek'],
+ '3-6B':['Lab Lab','Lab lab','Hello World','123 123'],
+ '3-6C':['Code Lab','Hello Students','Java Python','123 456'],
+ '3-7':['AEIOU','rhythm','Hello World','Education'],
+ '3-8':['madam','level','hello','121'],
+ '4-1':['0','1','5','8'],'4-2':['5 9','-5 8','0 7','4 4'],'4-3':['2','17','21','1'],
+ '5-1':['Neha Sharma\n01/01/2026\n30000','Vivek Tiwari\n01/08/2025\n55000','Asha Patel\n15/06/2026\n75000','Rahul Shah\n20/12/2026\n42000'],
+ '5-2':['1 Rahul India 45.5','2 Asha India 30.5 Neha India 40.25','3 A India 10 B India 20 C India 30','1 Player Team 99.9'],
+ '6-1':['5 9','-5 8','0 7','4 4'],'6-2':['5 9','-5 8','0 7','4 4'],
+ '7-1':['Hello Lab','Line one\nLine two','12345','File handling\nCode With Vivek'],
+ '7-2':['Hello Lab\nIgnored line','First line\nSecond line','12345\n67890','Code With Vivek\nFile handling']
+}
+// Explicitly change the program to read a built-in test case instead of terminal input.
+function fixedSource(base:string,lang:ProgramLanguage,input:string){
+ const value=quote(input+'\n')
+ if(lang==='C')return base.replace(/\bscanf\s*\(/g,'fscanf(lab_input, ').replace(/\bstdin\b/g,'lab_input').replace(/\bgetchar\(\)/g,'fgetc(lab_input)').replace('int main(void) {','int main(void) {\n  FILE *lab_input = tmpfile();\n  if (!lab_input) return 1;\n  fputs('+value+', lab_input);\n  rewind(lab_input);')
+ if(lang==='C++')return '#include <sstream>\n'+base.replace(/\bcin\b/g,'lab_input').replace('int main() {','int main() {\n  istringstream lab_input('+value+');')
+ if(lang==='Java')return base.replace(/new Scanner\(System\.in\)/g,'new Scanner('+value+')')
+ return 'import io\nimport sys\nsys.stdin = io.StringIO('+value+')\n'+base
+}
+export function ppsModifications(s:PpsSpec,lang:ProgramLanguage,base:string,changed:string):LabModification[]{
+ const key=s.lab+'-'+s.id
+ const mods:LabModification[]=[{label:s.modification,code:changed,output:input=>s.output(5,input)}]
+ if(s.input){
+  const tests=examples[key]||[s.alternate,s.sample,s.alternate+' ',s.sample+' ']
+  for(const input of tests)mods.push({label:'Test: '+input.replace(/\n/g,' / '),code:fixedSource(base,lang,input),output:()=>s.output(3,input),fixedInput:input})
+ }else if(key==='1-1'){
+  for(const message of ['HELLO WORLD!','WELCOME TO PPS!','LEARN PROGRAMMING!','CODE WITH VIVEK!'])mods.push({label:'Print '+message,code:base.replace('HELLO FRIENDS!',message),output:()=>message})
+ }else if(key==='1-6'){
+  for(const [name,day] of [['Sunday',1],['Monday',2],['Tuesday',3],['Saturday',7]] as const){
+   mods.push({label:'Select '+name,code:base.replace(/today = (Week\.)?(wednesday|Wednesday|WEDNESDAY)/,(_,prefix,original)=>( 'today = '+(prefix||'')+(original==='wednesday'?name.toLowerCase():original==='WEDNESDAY'?name.toUpperCase():name))),output:()=> 'Day = '+day})
+  }
+ }else if(key==='2-9'){
+  for(const n of [35,70,150,350])mods.push({label:'Set upper limit to '+n,code:lang==='Python'?base.replace('range(1,101)','range(1,'+(n+1)+')'):base.replace('i<=100','i<='+n),output:()=>Array.from({length:Math.floor(n/35)},(_,i)=>String((i+1)*35)).join('\n')})
+ }
+ return mods
+}
+const topic:Record<string,string>={
+ '2':'Cast decimal','3A':'Set first operand','3B':'Compare first operand','3C':'Evaluate conditions with x =','4A':'Test x =','4B':'Select case','5A':'Set loop limit to','5B':'Set loop limit to','5C':'Set loop limit to','6':'Break after','7':'Set constructor argument to','8A':'Set public member to','8B':'Set private member to','8C':'Set protected member to','9':'Return value from overriding method:','10':'Call overload with','11':'Set square side to','12':'Set child value to','13A':'Set last array element to','13B':'Set matrix A[1][0] to','14B':'Append value','14C':'Append value'
+}
+const appendMain=(base:string,lang:OopLanguage,body:string)=>lang==='Python'?base+'\n'+body:lang==='C++'?base.replace('  return 0;\n}',body.split('\n').map(x=>'  '+x).join('\n')+'\n  return 0;\n}'):base.replace(/\n  }\n}$/,'\n'+body.split('\n').map(x=>'    '+x).join('\n')+'\n  }\n}')
+export function oopModifications(s:OopSpec,lang:OopLanguage,base:string):LabModification[]{
+ if(s.id==='1')return ['Welcome','Good morning','Hi','Namaste','Happy coding'].map(g=>({label:'Change greeting to '+g,code:base.replace('"Hello','"'+g),output:input=>g+' '+input.split('\n')[0]}))
+ if(s.id==='14A')return ['Hello','Programming','Java','Code With Vivek',''].map(t=>({label:t?'Measure "'+t+'"':'Measure empty string',code:base.replace('"Lab"',quote(t)),output:()=>String(t.length)}))
+ if(s.id==='7'){
+  const body=lang==='Java'?'Box another = new Box(8);\nSystem.out.println(another.value);':lang==='C++'?'Box another(8);\ncout << another.value << endl;':'another = Box(8)\nprint(another.value)'
+  const method=lang==='Java'?base.replace('  Box(int v) { value = v; }','  Box(int v) { value = v; }\n  int doubled() { return value * 2; }').replace('println(b.value)','println(b.doubled())'):lang==='C++'?base.replace('  Box(int v) : value(v) {}','  Box(int v) : value(v) {}\n  int doubled() { return value * 2; }').replace('<< b.value','<< b.doubled()'):base.replace('b = Box(3)','    def doubled(self):\n        return self.value * 2\nb = Box(3)').replace('print(b.value)','print(b.doubled())')
+  const update=lang==='Java'?base.replace('    System.out.println(b.value);','    b.value = 10;\n    System.out.println(b.value);'):lang==='C++'?base.replace('  cout << b.value','  b.value = 10;\n  cout << b.value'):base.replace('print(b.value)','b.value = 10\nprint(b.value)')
+  const field=lang==='Java'?base.replace('  int value;','  int value;\n  int width = 4;').replace('println(b.value)','println(b.value * b.width)'):lang==='C++'?base.replace('  int value;','  int value;\n  int width = 4;').replace('<< b.value','<< b.value * b.width'):base.replace('self.value = v','self.value = v\n        self.width = 4').replace('print(b.value)','print(b.value * b.width)')
+  return [{label:'Change constructor argument to 5',code:s.source(lang,5),output:()=>s.output(5,'')},{label:'Create and display a second object',code:appendMain(base,lang,body),output:()=> '3\n8'},{label:'Add a method to double the value',code:method,output:()=> '6'},{label:'Update the object after construction',code:update,output:()=> '10'},{label:'Add a width field and calculate area',code:field,output:()=> '12'}]
+ }
+ return [5,1,2,4,8].map(n=>({label:(topic[s.id]||'Change value to')+' '+(s.id==='2'?n+'.75':n),code:s.source(lang,n),output:input=>s.output(n,input)}))
+}
+
 type Mode = 'Algorithm'|'Flowchart'|'Code'|'Learn'
 type ActivitySnapshot = {learn:number;chosen:string[];available:string[];hint:number;feedback:string;editor:string;input:string;output:string}
 const modes:Mode[]=['Algorithm','Flowchart','Code','Learn']
@@ -21,7 +101,10 @@ const ppsSpec=()=>spec() as PpsSpec
 const esc=(x:string)=>x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const spec=()=>catalog()[state.index]
 const source=(n=3)=>pps&&state.lang!=='C'?ppsLanguageSource(spec().lab+'-'+spec().id,state.lang,n,ppsSpec().modification):spec().source(state.lang as OopLanguage,n)
-const suggested=()=>basic?modificationsFor(source(),state.lang,state.index+1)[0]?.label||'Apply suggested change':pps?ppsSpec().modification:spec().id==='1'?'Change Hello to Welcome':spec().id==='14A'?'Change text to Hello':'Change sample value to 5'
+const suggested=()=>modificationsFor(source(),state.lang,state.index+1)[0]?.label||'Apply suggested change'
+const labMods=()=>basic?[]:pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
+const selectedMod=()=>labMods().find(m=>normalize(m.code)===normalize(state.editor))
+function modButtons(){return basic?'<button data-oop-action="modify">'+esc(suggested())+' ↗</button>':labMods().map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join('')}
 const lines=()=>source().split('\n').filter(l=>l.trim())
 const target=()=>state.mode==='Algorithm'||state.mode==='Flowchart'?spec().steps:lines()
 const shuffle=(a:string[])=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -61,7 +144,7 @@ function explanation(line:string){
  return spec().concept
 }
 function flow(steps:string[]){return '<div class="oop-flow">'+steps.map((step,i)=>'<div class="oop-shape '+(/^Start\.?$|^End\.?$/.test(step)?'terminator':/Read|Display/.test(step)?'io':/Check|Match|Repeat|Skip/.test(step)?'decision':'process')+'">'+esc(step)+'</div>'+(i<steps.length-1?'<div class="oop-arrow">↓</div>':'')).join('')+'</div>'}
-function editor(){return '<section class="oop-editor"><h3>Editable Code</h3><label class="oop-sr" for="oopEditor">Editable source code</label><textarea id="oopEditor" spellcheck="false">'+esc(state.editor)+'</textarea>'+(spec().input?((pps||basic)?'<label>'+(ppsSpec().file?'Sample file contents':'Standard input')+'<textarea id="oopInput" rows="3" style="min-height:72px;max-height:120px" spellcheck="false">'+esc(state.input)+'</textarea></label><div class="oop-actions"><button data-oop-action="sample-alt">Try another sample</button><button data-oop-action="sample-default">Default input</button></div>':'<label>Standard input <input id="oopInput" value="'+esc(state.input)+'" placeholder="Enter name"></label>'):'')+'<div class="oop-output" aria-live="polite"><strong>Output</strong><pre>'+esc(state.output||'Run the code to see its output.')+'</pre></div><div class="oop-actions"><button class="oop-primary" data-oop-action="run" '+(state.running?'disabled':'')+'>'+(state.running?'Running…':'▶ Run Edited Code')+'</button><button data-oop-action="restore">Restore Code</button></div><h3>Suggested Modifications</h3><div class="oop-actions"><button data-oop-action="modify">'+esc(suggested())+' ↗</button></div><p class="oop-note">Click to update the source code, then run it again. Provided examples run in the learning simulator; other edits need the online compiler.</p></section>'}
+function editor(){const active=selectedMod();return '<section class="oop-editor"><h3>Editable Code</h3><label class="oop-sr" for="oopEditor">Editable source code</label><textarea id="oopEditor" spellcheck="false">'+esc(state.editor)+'</textarea>'+(spec().input?((pps||basic)?'<label>'+(ppsSpec().file?'Sample file contents':'Standard input')+'<textarea id="oopInput" rows="3" style="min-height:72px;max-height:120px" spellcheck="false">'+esc(state.input)+'</textarea></label><div class="oop-actions"><button data-oop-action="sample-alt">Try another sample</button><button data-oop-action="sample-default">Default input</button></div>':'<label>Standard input <input id="oopInput" value="'+esc(state.input)+'" placeholder="Enter name"></label>'):'')+(active?.fixedInput!==undefined?'<p class="oop-note">This test uses the input embedded in the code. Restore Code to use standard input again.</p>':'')+'<div class="oop-output" aria-live="polite"><strong>Output</strong><pre>'+esc(state.output||'Run the code to see its output.')+'</pre></div><div class="oop-actions"><button class="oop-primary" data-oop-action="run" '+(state.running?'disabled':'')+'>'+(state.running?'Running…':'▶ Run Edited Code')+'</button><button data-oop-action="restore">Restore Code</button></div><h3>Suggested Modifications</h3><div class="oop-actions">'+modButtons()+'</div><p class="oop-note">Click to update the source code, then run it again. Provided examples run in the learning simulator; other edits need the online compiler.</p></section>'}
 function view(){
  const s=spec(),list=target(),done=state.chosen.length===list.length, learn=state.mode==='Learn'
  const progress=learn?state.learn+1:state.chosen.length, section=modes.indexOf(state.mode)
@@ -84,6 +167,8 @@ async function run(){
  if(state.running)return
  const session=state,runMode=state.mode,editorValue=state.editor,lang=state.lang,current=spec(),input=state.input
  if(basic){const local=runLocalProgram(lang,editorValue,input);if(local.kind!=='unsupported'){state.output=(local.kind==='success'?'Program output':'Run error')+'\n\n'+local.output;refresh();return}}
+ const modification=selectedMod()
+ if(modification){state.output='Learning simulation · '+lang+'\n\n'+modification.output(input);refresh();return}
  const variant=basic?undefined:[3,5].find(n=>normalize(source(n))===normalize(editorValue))
  if(variant!==undefined){state.output='Learning simulation · '+lang+'\n\n'+current.output(variant,input);refresh();return}
  state.running=true;state.output='Connecting to online compiler…';refresh()
@@ -112,10 +197,18 @@ export function bindOopLab(){
  case 'section-next':switchMode(modes[modes.indexOf(state.mode)+1]);break
  case 'prev':state.index--;newPractical();break
  case 'next':state.index++;newPractical();break
- case 'restore':state.editor=source();state.output='';break
+ case 'restore':if(selectedMod()?.fixedInput!==undefined&&pps)state.input=ppsSpec().sample;state.editor=source();state.output='';break
  case 'sample-alt': if(pps||basic) {state.input=ppsSpec().alternate;state.output=''} break
  case 'sample-default': if(pps||basic) {state.input=ppsSpec().sample;state.output=''} break
- case 'modify':if(basic){const mod=modificationsFor(source(),state.lang,state.index+1)[0];if(mod?.input)state.input=mod.input}state.editor=source(5);state.output='';break
+ case 'modify':{
+ const before=state.editor
+ if(basic){const mod=modificationsFor(source(),state.lang,state.index+1)[0];if(mod?.input)state.input=mod.input;state.editor=source(5)}
+ else {const mod=labMods()[Number(b.dataset.oopMod)];if(!mod)return;state.editor=mod.code;if(mod.fixedInput!==undefined)state.input=mod.fixedInput}
+ state.output='';refresh()
+ const ed=root.querySelector<HTMLTextAreaElement>('#oopEditor')
+ if(ed){let start=0,end=state.editor.length,oldEnd=before.length;while(start<end&&start<oldEnd&&state.editor[start]===before[start])start++;while(end>start&&oldEnd>start&&state.editor[end-1]===before[oldEnd-1]){end--;oldEnd--}ed.focus({preventScroll:true});ed.setSelectionRange(start,end);ed.scrollTop=Math.max(0,(state.editor.slice(0,start).split('\n').length-2)*22)}
+ return
+ }
  case 'run':void run();return
  case 'toprun':if(state.mode==='Code'){void run();return}state.feedback='Correct sequence!';break
  default:return
@@ -123,3 +216,4 @@ export function bindOopLab(){
  refresh()
  })
 }
+
