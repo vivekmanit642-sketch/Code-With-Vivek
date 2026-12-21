@@ -305,7 +305,7 @@ const flowchartData: FlowchartDefinition[] = [
     attempts: {} as Record<string, any>,
     battle: {
       active: false,
-      topic: 'all' as 'all'|'programming'|'dsa'|'kr'|'pps'|'oop',
+      topic: 'programming' as 'all'|'programming'|'dsa'|'kr'|'pps'|'oop',
       activePool: [] as Experiment[],
       poolLanguages: [] as Language[],
       dsaRound: 0,
@@ -581,6 +581,13 @@ const flowchartData: FlowchartDefinition[] = [
     if (state.battle.stage === 0) {
       let pool=state.battle.activePool.map((_,i)=>i).filter(i=>!state.battle.seenDsa.includes(i))
       if(!pool.length){state.battle.seenDsa=[];pool=state.battle.activePool.map((_,i)=>i)}
+      // Prefer a different programming chapter from the previous round, while preserving all 150 entries.
+      if(state.battle.topic==='programming'&&state.battle.round>1){
+        const chapterOf=(i:number)=>{const no=state.battle.activePool[i].no;return no<=10?1:Math.floor((no-500)/10)-2}
+        const previous=chapterOf(state.battle.dsaRound)
+        const different=pool.filter(i=>chapterOf(i)!==previous)
+        if(different.length)pool=different
+      }
       state.battle.dsaRound=pool[Math.floor(Math.random()*pool.length)]
       state.battle.seenDsa.push(state.battle.dsaRound)
       state.language=state.battle.poolLanguages[state.battle.dsaRound]
@@ -672,7 +679,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!state.battle.active) {
       return `<section class="page-card battle-page">
         <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
-        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['all','programming','dsa','kr','pps','oop'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${({all:'All Topics',programming:'Programming',dsa:'DSA',kr:'K&R C',pps:'Basic Lab',oop:'OOP Lab'})[topic]}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><small>Choose Random to include all compatible languages and every topic.</small><div class="battle-language-options">${ (state.battle.topic==='kr'?['C'] as const:state.battle.topic==='oop'?['C++','Python','Java','Random'] as const:['C','C++','Python','Java','Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
+        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['all','programming','dsa','kr','pps','oop'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${({all:'All Topics',programming:'Programming (150)',dsa:'DSA',kr:'K&R C',pps:'Basic Lab',oop:'OOP Lab'})[topic]}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><small>Random changes the language each round. Programming draws from all 15 chapters without repeating a program until all 150 are played.</small><div class="battle-language-options">${ (state.battle.topic==='kr'?['C'] as const:state.battle.topic==='oop'?['C++','Python','Java','Random'] as const:['C','C++','Python','Java','Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
         <div class="battle-mode-grid">
           <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play with 2 Players</strong><small>Take turns on this device</small></button>
           <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>

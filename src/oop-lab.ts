@@ -201,9 +201,72 @@ const ppsSpec=()=>spec() as PpsSpec
 const esc=(x:string)=>x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const spec=()=>catalog()[state.index]
 const source=(n=3)=>pps&&state.lang!=='C'?ppsLanguageSource(spec().lab+'-'+spec().id,state.lang,n,ppsSpec().modification):spec().source(state.lang as OopLanguage,n)
-const labMods=()=>kr?krMods(state.index):dsa?dsaMods(dsa,state.index,state.lang):advanced?programmingMods(advanced,state.index,state.lang):basic?basicModifications(state.index,state.lang,source()):pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
-const selectedMod=()=>labMods().find(m=>normalize(m.code)===normalize(state.editor))
-function modButtons(){return labMods().map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join('')}
+// Compare source structure rather than merely the literal values.
+function modificationShape(code:string){
+ return code.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,'LITERAL')
+  .replace(/\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b/g,'NUMBER')
+  .replace(/\s+/g,' ').trim()
+}
+function modificationFamily(m:LabModification){
+ if(m.fixedInput!==undefined||/^Test:|^Use sample /i.test(m.label))return 'sample'
+ if(/^Set (?:.*?)(?: = | to )/i.test(m.label))return 'set:'+m.label.split(/ = | to /i)[0].toLowerCase()
+ if(/^(?:Change greeting to |Print (?:HELLO|WELCOME|LEARN|CODE WITH)|Measure |Select |Append value |Change value to |Cast decimal |Evaluate conditions with x =|Compare first operand |Test x =)/i.test(m.label))return 'value:'+m.label.match(/^(?:Change greeting to |Print |Measure |Select |Append value |Change value to |Cast decimal |Evaluate conditions with x =|Compare first operand |Test x =)/i)?.[0].toLowerCase()
+ return ''
+}
+export function distinctModifications(base:string,mods:LabModification[]):LabModification[]{
+ const baseShape=modificationShape(base)
+ const unique:LabModification[]=[],codes=new Set<string>(),shapes=new Set<string>(),families=new Set<string>()
+ // Prefer actual control-flow, calculation, method or data-structure changes, then one sample.
+ const ranked=mods.map(m=>({m,shape:modificationShape(m.code),family:modificationFamily(m)}))
+  .sort((a,b)=>Number(a.shape===baseShape||!!a.family)-Number(b.shape===baseShape||!!b.family))
+ for(const {m,shape,family} of ranked){
+  const code=m.code.replace(/\r/g,'').trim()
+  if(!code||code===base.replace(/\r/g,'').trim()||codes.has(code)||shapes.has(shape)||(family&&families.has(family)))continue
+  codes.add(code);shapes.add(shape);if(family)families.add(family)
+  unique.push(m)
+ }
+ return unique.slice(0,5)
+}
+// Reuse already verified equivalent examples when their algorithm genuinely changes.
+// Key: programming chapter id / experiment index; target: related program in same chapter.
+const logicPairs:Record<string,[number,string][]> = {
+ '6/0':[[1,'Calculate the difference instead'],[2,'Calculate the product instead']],
+ '6/1':[[0,'Calculate the sum instead'],[2,'Calculate the product instead']],
+ '6/2':[[0,'Add the operands instead'],[1,'Subtract the operands instead']],
+ '6/3':[[4,'Calculate the remainder instead']],
+ '6/4':[[3,'Calculate the integer quotient instead']],
+ '8/0':[[1,'Use a while loop instead of for'],[3,'Count backwards instead']],
+ '8/1':[[0,'Use a for loop instead of while'],[3,'Count backwards instead']],
+ '8/2':[[0,'Use a for loop instead'],[1,'Use a while loop instead']],
+ '8/3':[[0,'Count upwards instead']],
+ '8/4':[[6,'Accumulate a product instead of a sum']],
+ '8/6':[[4,'Accumulate a sum instead of a product']],
+ '8/7':[[8,'Skip the matching iteration instead of stopping']],
+ '8/8':[[7,'Stop at the matching iteration instead of skipping']],
+ '10/0':[[5,'Traverse the array in reverse order']],
+ '10/2':[[3,'Find the maximum instead of the sum'],[4,'Find the minimum instead of the sum']],
+ '10/3':[[4,'Find the minimum instead']],
+ '10/4':[[3,'Find the maximum instead']],
+ '10/5':[[0,'Traverse the array forwards']],
+ '11/0':[[4,'Display the transposed matrix']],
+ '11/1':[[2,'Subtract the two matrices instead']],
+ '11/2':[[1,'Add the two matrices instead']],
+ '11/5':[[6,'Calculate the row sums instead'],[7,'Calculate the column sums instead']],
+ '11/6':[[7,'Calculate column sums instead']],
+ '11/7':[[6,'Calculate row sums instead']],
+ '12/0':[[6,'Count vowels instead of all characters']],
+ '12/4':[[7,'Convert to uppercase instead of reversing']],
+}
+function relatedProgrammingMods(chapter:number,index:number,lang:ProgramLanguage):LabModification[]{
+ const entries=programmingCatalog(chapter)
+ return (logicPairs[chapter+'/'+index]||[]).map(([i,label])=>({
+  label,code:entries[i].source(lang,3),output:()=>entries[i].output(3,'')
+ }))
+}
+const rawLabMods=():LabModification[]=>kr?krMods(state.index):dsa?dsaMods(dsa,state.index,state.lang):advanced?[...relatedProgrammingMods(advanced,state.index,state.lang),...programmingMods(advanced,state.index,state.lang)]:basic?basicModifications(state.index,state.lang,source()):pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
+const labMods=()=>distinctModifications(source(),rawLabMods())
+const selectedMod=()=>normalize(state.editor)===normalize(source())?undefined:rawLabMods().find(m=>normalize(m.code)===normalize(state.editor))
+function modButtons(){const mods=labMods();return mods.length?mods.map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join(''):'<span class="oop-note">Try your own changes in the editable code.</span>'}
 const lines=()=>source().split('\n').filter(l=>l.trim())
 const target=()=>state.mode==='Simulation'?[]:state.mode==='Algorithm'||state.mode==='Flowchart'?spec().steps:lines()
 const shuffle=(a:string[])=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -243,7 +306,7 @@ function explanation(line:string){
  return spec().concept
 }
 function flow(steps:string[]){return '<div class="oop-flow">'+steps.map((step,i)=>'<div class="oop-shape '+(/^Start\.?$|^End\.?$/.test(step)?'terminator':/Read|Display/.test(step)?'io':/Check|Match|Repeat|Skip/.test(step)?'decision':'process')+'">'+esc(step)+'</div>'+(i<steps.length-1?'<div class="oop-arrow">↓</div>':'')).join('')+'</div>'}
-function editor(){const active=selectedMod();return '<section class="oop-editor"><h3>Editable Code</h3><label class="oop-sr" for="oopEditor">Editable source code</label><textarea id="oopEditor" spellcheck="false">'+esc(state.editor)+'</textarea>'+(spec().input?((pps||basic)?'<label>'+(ppsSpec().file?'Sample file contents':'Standard input')+'<textarea id="oopInput" rows="3" style="min-height:72px;max-height:120px" spellcheck="false">'+esc(state.input)+'</textarea></label><div class="oop-actions"><button data-oop-action="sample-alt">Try another sample</button><button data-oop-action="sample-default">Default input</button></div>':'<label>Standard input <input id="oopInput" value="'+esc(state.input)+'" placeholder="Enter name"></label>'):'')+(active?.fixedInput!==undefined?'<p class="oop-note">This test uses the input embedded in the code. Restore Code to use standard input again.</p>':'')+'<div class="oop-output" aria-live="polite"><strong>Output</strong><pre>'+esc(state.output||'Run the code to see its output.')+'</pre></div><div class="oop-actions"><button class="oop-primary" data-oop-action="run" '+(state.running?'disabled':'')+'>'+(state.running?'Running…':'▶ Run Edited Code')+'</button><button data-oop-action="restore">Restore Code</button></div><h3>Suggested Modifications</h3><div class="oop-actions">'+modButtons()+'</div><p class="oop-note">Click to update the source code, then run it again. Provided examples run in the learning simulator; other edits need the online compiler.</p></section>'}
+function editor(){const active=selectedMod();return '<section class="oop-editor"><h3>Editable Code</h3><label class="oop-sr" for="oopEditor">Editable source code</label><textarea id="oopEditor" spellcheck="false">'+esc(state.editor)+'</textarea>'+(spec().input?((pps||basic)?'<label>'+(ppsSpec().file?'Sample file contents':'Standard input')+'<textarea id="oopInput" rows="3" style="min-height:72px;max-height:120px" spellcheck="false">'+esc(state.input)+'</textarea></label><div class="oop-actions"><button data-oop-action="sample-alt">Try another sample</button><button data-oop-action="sample-default">Default input</button></div>':'<label>Standard input <input id="oopInput" value="'+esc(state.input)+'" placeholder="Enter name"></label>'):'')+(active?.fixedInput!==undefined?'<p class="oop-note">This test uses the input embedded in the code. Restore Code to use standard input again.</p>':'')+'<div class="oop-output" aria-live="polite"><strong>Output</strong><pre>'+esc(state.output||'Run the code to see its output.')+'</pre></div><div class="oop-actions"><button class="oop-primary" data-oop-action="run" '+(state.running?'disabled':'')+'>'+(state.running?'Running…':'▶ Run Edited Code')+'</button><button data-oop-action="restore">Restore Code</button></div><h3>Suggested Modifications</h3><div class="oop-actions">'+modButtons()+'</div><p class="oop-note">Each suggestion changes the source directly. Similar sample-value changes appear only once. Run again to see the verified example output; custom edits need the online compiler.</p></section>'}
 function view(){
  const s=spec(),list=target(),done=state.chosen.length===list.length, learn=state.mode==='Learn'
  const progress=learn?state.learn+1:state.chosen.length, section=modes.indexOf(state.mode)
