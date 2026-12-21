@@ -1,3 +1,4 @@
+import { programmingChapterNames } from './programming-chapters'
 import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
 import { runLocalProgram } from './local-runner'
@@ -424,7 +425,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderSelects() {
     return `<div class="control-row compact-lesson-selects oop-chapter-select">
-      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option><option value="2" ${state.chapter === 2 ? 'selected' : ''}>02 · OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>03 · Basic Code Practical Lab</option></select></label>
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><optgroup label="Programming Chapters"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option>${programmingChapterNames.map((name,i)=>`<option value="${i+4}" ${state.chapter===i+4?'selected':''}>${String(i+2).padStart(2,'0')} · ${name}</option>`).join('')}</optgroup><optgroup label="Practical Labs"><option value="2" ${state.chapter === 2 ? 'selected' : ''}>OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>Basic Code Practical Lab</option></optgroup></select></label>
     </div>`
   }
 
@@ -681,7 +682,7 @@ const flowchartData: FlowchartDefinition[] = [
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
           <span class="exp-number">${completed ? '✓' : String(exp.no).padStart(3,'0')}</span><span><strong>${exp.title}</strong><small>${exp.mission}</small></span>
         </button>`
-      }).join('')}</div></section>`
+      }).join('')}</div></section><section class="page-card"><div class="section-heading"><div><h2>Programming Chapters 02–15</h2><p>140 experiments · C, C++, Java, Python</p></div></div><div class="experiment-grid">${programmingChapterNames.map((name,i)=>`<button class="experiment-card" data-open-chapter="${i+4}"><span class="exp-number">${String(i+2).padStart(2,'0')}</span><span><strong>${name}</strong><small>10 experiments</small></span></button>`).join('')}</div></section>`
   }
 
   function renderProfile() {
@@ -1317,6 +1318,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelectorAll<HTMLElement>('[data-open-chapter]').forEach(el=>el.addEventListener('click',()=>{state.chapter=Number(el.dataset.openChapter);state.nav='games';render()}))
     document.querySelector('#chapterSelect')?.addEventListener('change', event => {
       state.chapter = Number((event.target as HTMLSelectElement).value)
       state.mobilePickerOpen = false
@@ -1710,7 +1712,7 @@ const flowchartData: FlowchartDefinition[] = [
         requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
       }
     })
-    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
+    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.chapter=1; state.nav='games'; render() })
 
     document.querySelector('#saveProfile')?.addEventListener('click', () => {
       progress.profile.name = (document.querySelector('#profileName') as HTMLInputElement).value
@@ -1846,5 +1848,6 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   render()
+
 
 
