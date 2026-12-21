@@ -2,7 +2,6 @@ import { oopSpecs, type OopLanguage, type OopSpec } from './oop-content'
 import './oop.css'
 import { ppsLanguageSource, ppsEquivalence } from './pps-languages'
 import { runLocalProgram } from './local-runner'
-import { modificationsFor, applyModification } from './learning-assist'
 import { createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 import { ppsSpecs, type PpsSpec } from './pps-content'
 export type LabModification={label:string;code:string;output:(input:string)=>string;fixedInput?:string}
@@ -85,12 +84,103 @@ export function oopModifications(s:OopSpec,lang:OopLanguage,base:string):LabModi
  return [5,1,2,4,8].map(n=>({label:(topic[s.id]||'Change value to')+' '+(s.id==='2'?n+'.75':n),code:s.source(lang,n),output:input=>s.output(n,input)}))
 }
 
+// Chapter 1: five distinct, executable source changes per experiment.
+export function basicModifications(index:number,lang:ProgramLanguage,base:string):LabModification[]{
+ const outputLines=base.split('\n').filter(line=>/^\s*(?:printf\(|puts\(|std::cout\b|System\.out\.print(?:ln)?\(|print\()/.test(line))
+ const last=outputLines[outputLines.length-1]
+ const indent=last.match(/^\s*/)?.[0]||''
+ const result:LabModification[]=[]
+ const add=(label:string,code:string)=>{
+  if(code===base||result.some(m=>m.code===code))throw new Error('Duplicate Chapter 1 modification: '+label)
+  result.push({label,code,output:input=>runLocalProgram(lang,code,input).output})
+ }
+ // Emit text or an expression with the proper language syntax.
+ const out=(expression:string,text=false)=>lang==='C'?'printf("'+(text?'%s':'%d')+'", '+expression+');':lang==='C++'?'std::cout << ('+expression+');':lang==='Java'?'System.out.println('+expression+');':'print('+expression+')'
+ const printText=(s:string)=>out(quote(s),true)
+ const write=(...statements:string[])=>base.replace(last,statements.map(s=>indent+s).join('\n'))
+ const suffix=(s:string)=>write(last.trim(),printText(s))
+ const prefix=(s:string)=>base.replace(outputLines[0],indent+printText(s)+'\n'+outputLines[0])
+ const labeled=(label:string,expression:string,text=false)=>{
+  if(lang==='C')return 'printf('+quote(label+(text?'%s':'%d'))+', '+expression+');'
+  if(lang==='C++')return 'std::cout << '+quote(label)+' << ('+expression+');'
+  if(lang==='Java')return 'System.out.println('+quote(label)+' + ('+expression+'));'
+  return 'print('+quote(label)+' + str('+expression+'))'
+ }
+ const numeric=(label:string,expression:string)=>add(label,write(out(expression)))
+ const labelOutput=(label:string,caption:string,expression:string,text=false)=>add(label,write(labeled(caption,expression,text)))
+ if(index===0){
+  add('Change greeting to Hello Vivek',base.replace('"Hello World"','"Hello Vivek"'))
+  add('Print a learning goal',base.replace('"Hello World"','"I am learning programming!"'))
+  add('Display a welcome message',base.replace('"Hello World"','"Welcome to Code With Vivek!"'))
+  add('Print two separate messages',write(printText(lang==='C'||lang==='C++'?'Hello World\n':'Hello World'),printText('Happy coding!')))
+  add('Add a course label',base.replace('"Hello World"','"Programming Basics: Hello World"'))
+ }else if(index===1){
+  add('Change the name to Vivek',base.replace('"Rahul"','"Vivek"'))
+  add('Change age to 21',base.replace(/\b18\b/,'21'))
+  add('Change city to Bhopal',base.replace('"Vadodara"','"Bhopal"'))
+  add('Add course to the identity card',suffix(lang==='C++'?'\nCourse: Programming':'Course: Programming'))
+  add('Add an identity card title',prefix((lang==='C'||lang==='C++')?'Student Identity Card\n':'Student Identity Card'))
+ }else if(index===2){
+  labelOutput('Welcome the entered student','Welcome, ','name',true)
+  labelOutput('Add a name label','Name: ','name',true)
+  add('Display name twice',write(out('name',true),...(lang==='C'||lang==='C++'?[printText('\n')]:[]),out('name',true)))
+  add('Print a greeting before the name',write(printText((lang==='C'||lang==='C++')?'Hello!\n':'Hello!'),out('name',true)))
+  add('Add a closing message',suffix((lang==='C'||lang==='C++')?'\nHappy learning!':'Happy learning!'))
+ }else if(index===3){
+  numeric('Calculate the square','number * number')
+  numeric('Calculate the cube','number * number * number')
+  numeric('Double the integer','number * 2')
+  numeric('Print the next integer','number + 1')
+  numeric('Print the previous integer','number - 1')
+ }else if(index===4){
+  const sum=lang==='Python'?'sum_value':'sum'
+  labelOutput('Label the sum','Sum = ',sum)
+  numeric('Add ten to the sum',sum+' + 10')
+  numeric('Double the sum',sum+' * 2')
+  numeric('Find the product instead','a * b')
+  numeric('Find the difference instead','a - b')
+ }else if(index===5){
+  labelOutput('Label the remaining balance','Remaining = ','remaining')
+  numeric('Add a refund of 50','remaining + 50')
+  numeric('Subtract an extra expense of 20','remaining - 20')
+  numeric('Calculate total spent on two purchases','purchase * 2')
+  numeric('Find balance after two purchases','balance - purchase * 2')
+ }else if(index===6){
+  labelOutput('Label the total items','Total items = ','total')
+  numeric('Pack two extra boxes','(boxes + 2) * items')
+  numeric('Add one item to each box','boxes * (items + 1)')
+  numeric('Pack twice as many items','total * 2')
+  numeric('Remove one box','(boxes - 1) * items')
+ }else if(index===7){
+  labelOutput('Label slices per person','Slices per person = ','quotient')
+  numeric('Calculate leftover slices','slices % recipients')
+  numeric('Double slices per person','quotient * 2')
+  numeric('Find total distributed slices','quotient * recipients')
+  numeric('Share among one extra recipient','slices '+(lang==='Python'?'//':'/')+' (recipients + 1)')
+ }else if(index===8){
+  labelOutput('Label remaining candies','Remaining candies = ','remainder')
+  numeric('Calculate candies per person','candies '+(lang==='Python'?'//':'/')+' recipients')
+  numeric('Find total distributed candies','candies - remainder')
+  numeric('Add three candies before sharing','(candies + 3) % recipients')
+  numeric('Share among one extra recipient','candies % (recipients + 1)')
+ }else{
+  const sum=lang==='Python'?'sum_value':'sum'
+  labelOutput('Display addition only','Sum = ',sum)
+  labelOutput('Display subtraction only','Difference = ','difference')
+  labelOutput('Display multiplication only','Product = ','product')
+  labelOutput('Display division only','Quotient = ','quotient')
+  add('Display all five results with labels',write(...[[ 'Sum = ',sum],['Difference = ','difference'],['Product = ','product'],['Quotient = ','quotient'],['Remainder = ','remainder']].map(([label,expr])=>labeled(label,expr)).flatMap((s,i)=>i>0&&(lang==='C'||lang==='C++')?[printText('\n'),s]:[s])))
+ }
+ return result
+}
+
+
 type Mode = 'Algorithm'|'Flowchart'|'Code'|'Learn'
 type ActivitySnapshot = {learn:number;chosen:string[];available:string[];hint:number;feedback:string;editor:string;input:string;output:string}
 const modes:Mode[]=['Algorithm','Flowchart','Code','Learn']
 const langs:OopLanguage[]=['Java','C++','Python']
 const allLangs:ProgramLanguage[]=['C','C++','Java','Python']
-const basicSpecs:PpsSpec[]=experimentCatalog.map((e,i)=>({id:String(i+1),lab:1,title:e.title,concept:e.description,steps:[],source:(lang,n)=>{const base=createCanonicalProgram(lang as ProgramLanguage,i);const mod=modificationsFor(base,lang as ProgramLanguage,i+1)[0];return n===5&&mod?applyModification(base,mod)?.source||base:base},output:()=>'',input:e.inputs.length>0,sample:e.inputs.join('\n'),alternate:e.inputs.map(x=>Number.isFinite(Number(x))?String(Number(x)+2):'Vivek').join('\n'),modification:'Apply suggested change'}))
+const basicSpecs:PpsSpec[]=experimentCatalog.map((e,i)=>({id:String(i+1),lab:1,title:e.title,concept:e.description,steps:[],source:(lang,n)=>{const base=createCanonicalProgram(lang as ProgramLanguage,i);return n===5?basicModifications(i,lang as ProgramLanguage,base)[0].code:base},output:()=>'',input:e.inputs.length>0,sample:e.inputs.join('\n'),alternate:e.inputs.map(x=>Number.isFinite(Number(x))?String(Number(x)+2):'Vivek').join('\n'),modification:'Apply suggested change'}))
 type BasicOptions={index:number;lang:ProgramLanguage;steps:string[][];onSelect:(index:number,lang:ProgramLanguage)=>void;onComplete:(mode:Mode)=>void}
 let basicOptions:BasicOptions|undefined
 const freshState=(lang:OopLanguage|'C',input:string)=>({index:0,lang,mode:'Algorithm' as Mode,learn:0,chosen:[] as string[],available:[] as string[],hint:0,feedback:'',editor:'',input,output:'',running:false,snapshots:{} as Partial<Record<Mode,ActivitySnapshot>>})
@@ -101,10 +191,9 @@ const ppsSpec=()=>spec() as PpsSpec
 const esc=(x:string)=>x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const spec=()=>catalog()[state.index]
 const source=(n=3)=>pps&&state.lang!=='C'?ppsLanguageSource(spec().lab+'-'+spec().id,state.lang,n,ppsSpec().modification):spec().source(state.lang as OopLanguage,n)
-const suggested=()=>modificationsFor(source(),state.lang,state.index+1)[0]?.label||'Apply suggested change'
-const labMods=()=>basic?[]:pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
+const labMods=()=>basic?basicModifications(state.index,state.lang,source()):pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
 const selectedMod=()=>labMods().find(m=>normalize(m.code)===normalize(state.editor))
-function modButtons(){return basic?'<button data-oop-action="modify">'+esc(suggested())+' ↗</button>':labMods().map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join('')}
+function modButtons(){return labMods().map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join('')}
 const lines=()=>source().split('\n').filter(l=>l.trim())
 const target=()=>state.mode==='Algorithm'||state.mode==='Flowchart'?spec().steps:lines()
 const shuffle=(a:string[])=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -167,7 +256,7 @@ async function run(){
  if(state.running)return
  const session=state,runMode=state.mode,editorValue=state.editor,lang=state.lang,current=spec(),input=state.input
  if(basic){const local=runLocalProgram(lang,editorValue,input);if(local.kind!=='unsupported'){state.output=(local.kind==='success'?'Program output':'Run error')+'\n\n'+local.output;refresh();return}}
- const modification=selectedMod()
+ const modification=basic?undefined:selectedMod()
  if(modification){state.output='Learning simulation · '+lang+'\n\n'+modification.output(input);refresh();return}
  const variant=basic?undefined:[3,5].find(n=>normalize(source(n))===normalize(editorValue))
  if(variant!==undefined){state.output='Learning simulation · '+lang+'\n\n'+current.output(variant,input);refresh();return}
@@ -202,8 +291,7 @@ export function bindOopLab(){
  case 'sample-default': if(pps||basic) {state.input=ppsSpec().sample;state.output=''} break
  case 'modify':{
  const before=state.editor
- if(basic){const mod=modificationsFor(source(),state.lang,state.index+1)[0];if(mod?.input)state.input=mod.input;state.editor=source(5)}
- else {const mod=labMods()[Number(b.dataset.oopMod)];if(!mod)return;state.editor=mod.code;if(mod.fixedInput!==undefined)state.input=mod.fixedInput}
+ const mod=labMods()[Number(b.dataset.oopMod)];if(!mod)return;state.editor=mod.code;if(mod.fixedInput!==undefined)state.input=mod.fixedInput
  state.output='';refresh()
  const ed=root.querySelector<HTMLTextAreaElement>('#oopEditor')
  if(ed){let start=0,end=state.editor.length,oldEnd=before.length;while(start<end&&start<oldEnd&&state.editor[start]===before[start])start++;while(end>start&&oldEnd>start&&state.editor[end-1]===before[oldEnd-1]){end--;oldEnd--}ed.focus({preventScroll:true});ed.setSelectionRange(start,end);ed.scrollTop=Math.max(0,(state.editor.slice(0,start).split('\n').length-2)*22)}
@@ -216,4 +304,5 @@ export function bindOopLab(){
  refresh()
  })
 }
+
 
