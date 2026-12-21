@@ -1,3 +1,5 @@
+import { dsaCatalog,dsaMods,dsaSimulation,dsaComplexity,dsaTraceLength } from './dsa-content'
+import './dsa.css'
 import { programmingCatalog, programmingMods } from './programming-chapters'
 import { oopSpecs, type OopLanguage, type OopSpec } from './oop-content'
 import './oop.css'
@@ -176,9 +178,10 @@ export function basicModifications(index:number,lang:ProgramLanguage,base:string
 }
 
 
-type Mode = 'Algorithm'|'Flowchart'|'Code'|'Learn'
+type Mode = 'Algorithm'|'Flowchart'|'Code'|'Learn'|'Simulation'
 type ActivitySnapshot = {learn:number;chosen:string[];available:string[];hint:number;feedback:string;editor:string;input:string;output:string}
-const modes:Mode[]=['Algorithm','Flowchart','Code','Learn']
+const standardModes:Mode[]=['Algorithm','Flowchart','Code','Learn']
+let modes:Mode[]=standardModes
 const langs:OopLanguage[]=['Java','C++','Python']
 const allLangs:ProgramLanguage[]=['C','C++','Java','Python']
 const basicSpecs:PpsSpec[]=experimentCatalog.map((e,i)=>({id:String(i+1),lab:1,title:e.title,concept:e.description,steps:[],source:(lang,n)=>{const base=createCanonicalProgram(lang as ProgramLanguage,i);return n===5?basicModifications(i,lang as ProgramLanguage,base)[0].code:base},output:()=>'',input:e.inputs.length>0,sample:e.inputs.join('\n'),alternate:e.inputs.map(x=>Number.isFinite(Number(x))?String(Number(x)+2):'Vivek').join('\n'),modification:'Apply suggested change'}))
@@ -186,19 +189,21 @@ type BasicOptions={index:number;lang:ProgramLanguage;steps:string[][];onSelect:(
 let basicOptions:BasicOptions|undefined
 const freshState=(lang:OopLanguage|'C',input:string)=>({index:0,lang,mode:'Algorithm' as Mode,learn:0,chosen:[] as string[],available:[] as string[],hint:0,feedback:'',editor:'',input,output:'',running:false,snapshots:{} as Partial<Record<Mode,ActivitySnapshot>>})
 const oopState=freshState('Java','Vivek'), ppsState=freshState('C',''), basicState=freshState('C','')
-const advancedStates = Array.from({length:14},()=>freshState('C',''))
-let state=oopState, pps=false, basic=false, advanced=0
+const advancedStates = Array.from({length:29},()=>freshState('C',''))
+let state=oopState, pps=false, basic=false, advanced=0,dsa=0
+const simulationPositions:Record<string,number>={}
+const simKey=()=>dsa+'-'+state.index
 let advancedCatalog:PpsSpec[]=[]
 const catalog=()=>advanced?advancedCatalog:basic?basicSpecs:pps?ppsSpecs:oopSpecs
 const ppsSpec=()=>spec() as PpsSpec
 const esc=(x:string)=>x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const spec=()=>catalog()[state.index]
 const source=(n=3)=>pps&&state.lang!=='C'?ppsLanguageSource(spec().lab+'-'+spec().id,state.lang,n,ppsSpec().modification):spec().source(state.lang as OopLanguage,n)
-const labMods=()=>advanced?programmingMods(advanced,state.index,state.lang):basic?basicModifications(state.index,state.lang,source()):pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
+const labMods=()=>dsa?dsaMods(dsa,state.index,state.lang):advanced?programmingMods(advanced,state.index,state.lang):basic?basicModifications(state.index,state.lang,source()):pps?ppsModifications(ppsSpec(),state.lang,source(),source(5)):oopModifications(spec() as OopSpec,state.lang as OopLanguage,source())
 const selectedMod=()=>labMods().find(m=>normalize(m.code)===normalize(state.editor))
 function modButtons(){return labMods().map((m,i)=>'<button data-oop-action="modify" data-oop-mod="'+i+'" aria-pressed="'+(normalize(m.code)===normalize(state.editor))+'" class="'+(normalize(m.code)===normalize(state.editor)?'selected':'')+'">'+esc(m.label)+' ↗</button>').join('')}
 const lines=()=>source().split('\n').filter(l=>l.trim())
-const target=()=>state.mode==='Algorithm'||state.mode==='Flowchart'?spec().steps:lines()
+const target=()=>state.mode==='Simulation'?[]:state.mode==='Algorithm'||state.mode==='Flowchart'?spec().steps:lines()
 const shuffle=(a:string[])=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
 function reset(){if(pps||basic||advanced) state.input=ppsSpec().sample;state.chosen=[];state.available=shuffle(target());state.hint=0;state.feedback='';state.editor=source();state.output='';state.learn=0;state.running=false}
 reset()
@@ -210,7 +215,7 @@ function switchMode(mode:Mode){
  if(saved)Object.assign(state,saved,{running:false})
  else reset()
 }
-function newPractical(){state.snapshots={};state.mode='Algorithm';reset();if(basic)basicOptions?.onSelect(state.index,state.lang)}
+function newPractical(){if(dsa)simulationPositions[simKey()]=0;state.snapshots={};state.mode='Algorithm';reset();if(basic)basicOptions?.onSelect(state.index,state.lang)}
 const option=(value:string,label:string,selected:boolean)=>'<option value="'+esc(value)+'" '+(selected?'selected':'')+'>'+esc(label)+'</option>'
 function explanation(line:string){
  const v=line.trim()
@@ -240,8 +245,8 @@ function editor(){const active=selectedMod();return '<section class="oop-editor"
 function view(){
  const s=spec(),list=target(),done=state.chosen.length===list.length, learn=state.mode==='Learn'
  const progress=learn?state.learn+1:state.chosen.length, section=modes.indexOf(state.mode)
- return '<div class="oop-selects"'+((basic||advanced)?' style="grid-template-columns:minmax(0,1fr) minmax(95px,0.4fr)"':'')+'>'+((basic||advanced)?'':'<label>'+(pps?'Practical Set':'Lab')+'<select id="oopLab">'+Array.from({length:pps?7:10},(_,i)=>option(String(i+1),(pps?'Set ':'Lab ')+(i+1),s.lab===i+1)).join('')+'</select></label>')+'<label>'+((basic||advanced)?'Experiment':pps?'Practical':'Challenge')+'<select id="oopChallenge">'+catalog().map((x,i)=>x.lab===s.lab?option(String(i),x.id+' · '+x.title,i===state.index):'').join('')+'</select></label><label>Language<select id="oopLang">'+((pps||basic||advanced?allLangs:langs).map(l=>option(l,l,l===state.lang)).join(''))+'</select></label></div><div class="oop-tabs">'+modes.map(m=>'<button class="'+(m===state.mode?'selected':'')+'" data-oop-mode="'+m+'">'+m+'</button>').join('')+'</div><h2>'+esc(s.title)+'</h2><p class="oop-concept">'+esc(s.concept+(pps&&state.lang!=='C'?ppsEquivalence(s.lab+'-'+s.id,state.lang):''))+'</p>'+
- (learn?'<section class="oop-workspace"><div class="oop-code">'+lines().map((l,i)=>'<button class="oop-line '+(i===state.learn?'focus':'')+'" data-oop-learn="'+i+'"><span>'+ (i+1)+'</span><code>'+esc(l)+'</code></button>').join('')+'</div><div class="oop-explanation"><strong>Line '+(state.learn+1)+'</strong><p>'+esc(explanation(lines()[state.learn]||''))+'</p></div><div class="oop-actions"><button data-oop-action="learn-prev" '+(state.learn===0?'disabled':'')+'>← Previous Line</button><span>'+progress+' / '+lines().length+'</span><button class="oop-primary" data-oop-action="learn-next" '+(state.learn===lines().length-1?'disabled':'')+'>Next Line →</button></div></section>':
+ return '<div class="oop-selects"'+((basic||advanced)?' style="grid-template-columns:minmax(0,1fr) minmax(95px,0.4fr)"':'')+'>'+((basic||advanced)?'':'<label>'+(pps?'Practical Set':'Lab')+'<select id="oopLab">'+Array.from({length:pps?7:10},(_,i)=>option(String(i+1),(pps?'Set ':'Lab ')+(i+1),s.lab===i+1)).join('')+'</select></label>')+'<label>'+((basic||advanced)?'Experiment':pps?'Practical':'Challenge')+'<select id="oopChallenge">'+catalog().map((x,i)=>x.lab===s.lab?option(String(i),x.id+' · '+x.title,i===state.index):'').join('')+'</select></label><label>Language<select id="oopLang">'+((pps||basic||advanced?allLangs:langs).map(l=>option(l,l,l===state.lang)).join(''))+'</select></label></div><div class="oop-tabs'+(dsa?' dsa-tabs':'')+'">'+modes.map(m=>'<button class="'+(m===state.mode?'selected':'')+'" data-oop-mode="'+m+'">'+m+'</button>').join('')+'</div><h2>'+esc(s.title)+'</h2><p class="oop-concept">'+esc(s.concept+(pps&&state.lang!=='C'?ppsEquivalence(s.lab+'-'+s.id,state.lang):''))+'</p>'+
+ (dsa?dsaComplexity(dsa,state.index):'')+(state.mode==='Simulation'?dsaSimulation(dsa,state.index,simulationPositions[simKey()]||0):learn?'<section class="oop-workspace"><div class="oop-code">'+lines().map((l,i)=>'<button class="oop-line '+(i===state.learn?'focus':'')+'" data-oop-learn="'+i+'"><span>'+ (i+1)+'</span><code>'+esc(l)+'</code></button>').join('')+'</div><div class="oop-explanation"><strong>Line '+(state.learn+1)+'</strong><p>'+esc(explanation(lines()[state.learn]||''))+'</p></div><div class="oop-actions"><button data-oop-action="learn-prev" '+(state.learn===0?'disabled':'')+'>← Previous Line</button><span>'+progress+' / '+lines().length+'</span><button class="oop-primary" data-oop-action="learn-next" '+(state.learn===lines().length-1?'disabled':'')+'>Next Line →</button></div></section>':
  '<section class="oop-workspace">'+
  '<div class="oop-actions"><span>'+progress+'/'+list.length+' Blocks</span><button data-oop-action="reset">↺ Reset</button><button data-oop-action="hint" '+(done?'disabled':'')+'>💡 Hint</button><button class="oop-primary" data-oop-action="toprun" '+(!done?'disabled':'')+'>▶ '+(state.mode==='Code'?'Run':'Check')+'</button></div><div class="oop-progress"><div style="width:'+100*progress/list.length+'%"></div></div>'+
  (state.hint&&!done?'<div class="oop-hint level-'+((state.hint-1)%3+1)+'"><strong>Hint '+((state.hint-1)%3+1)+'/3</strong> · '+esc((state.hint-1)%3===0?(state.mode==='Code'?explanation(list[progress]):s.concept):(state.hint-1)%3===1?'Starts with: '+list[progress].trim().slice(0,Math.max(2,Math.ceil(list[progress].trim().length/2))):'Choose: '+list[progress].trim())+'</div>':'')+
@@ -252,7 +257,7 @@ function view(){
  '<nav class="oop-actions oop-next" aria-label="Activity navigation"><button data-oop-action="section-prev" aria-label="Previous section" '+(section===0?'disabled':'')+'>← Previous</button><span style="margin:0" aria-label="Section '+(section+1)+' of '+modes.length+'">'+(section+1)+' / '+modes.length+'</span><button class="oop-primary" data-oop-action="section-next" aria-label="Next section" '+(section===modes.length-1?'disabled':'')+'>Next →</button></nav>'+
  '<div class="oop-actions oop-next"><button data-oop-action="prev" '+(state.index===0?'disabled':'')+'>← Previous Practical</button><button class="oop-primary" data-oop-action="next" '+(state.index===catalog().length-1?'disabled':'')+'>Next Practical →</button></div>'
 }
-export function renderOopLab(chapter=2,options?:BasicOptions){pps=chapter===3;basic=chapter===1;advanced=chapter>=4&&chapter<=17?chapter:0;advancedCatalog=advanced?programmingCatalog(advanced):[];basicOptions=options;state=advanced?advancedStates[advanced-4]:basic?basicState:pps?ppsState:oopState;if(basic&&options){basicSpecs.forEach((s,i)=>s.steps=options.steps[i]);if(state.index!==options.index||state.lang!==options.lang){state.index=options.index;state.lang=options.lang;newPractical()}}if(!state.editor)reset();return '<section id="oopLabRoot" class="oop-lab page-card">'+view()+'</section>'}
+export function renderOopLab(chapter=2,options?:BasicOptions){pps=chapter===3;basic=chapter===1;advanced=chapter>=4&&chapter<=32?chapter:0;dsa=chapter>=18&&chapter<=32?chapter-17:0;modes=dsa?[...standardModes,'Simulation']:standardModes;advancedCatalog=dsa?dsaCatalog(dsa):advanced?programmingCatalog(advanced):[];basicOptions=options;state=advanced?advancedStates[advanced-4]:basic?basicState:pps?ppsState:oopState;if(basic&&options){basicSpecs.forEach((s,i)=>s.steps=options.steps[i]);if(state.index!==options.index||state.lang!==options.lang){state.index=options.index;state.lang=options.lang;newPractical()}}if(!state.editor)reset();return '<section id="oopLabRoot" class="oop-lab page-card">'+view()+'</section>'}
 const refresh=()=>{const root=document.querySelector('#oopLabRoot');if(root)root.innerHTML=view()}
 const normalize=(x:string)=>x.replace(/\r/g,'').trim()
 async function run(){
@@ -281,6 +286,9 @@ export function bindOopLab(){
  else if(b.dataset.oopLearn!==undefined)state.learn=Number(b.dataset.oopLearn)
  else if(b.dataset.oopBlock!==undefined){const i=Number(b.dataset.oopBlock),text=state.available[i];if(text===target()[state.chosen.length]){state.chosen.push(text);state.available.splice(i,1);state.feedback='';state.hint=0;if(basic&&state.chosen.length===target().length)basicOptions?.onComplete(state.mode)}else state.feedback='Not the next block. Try again.'}
  else switch(b.dataset.oopAction){
+ case 'sim-reset':simulationPositions[simKey()]=0;break
+ case 'sim-prev':simulationPositions[simKey()]=Math.max(0,(simulationPositions[simKey()]||0)-1);break
+ case 'sim-next':simulationPositions[simKey()]=Math.min(dsaTraceLength(dsa,state.index)-1,(simulationPositions[simKey()]||0)+1);break
  case 'reset':reset();break
  case 'hint':state.hint=state.hint%3+1;break
  case 'learn-prev':state.learn--;break

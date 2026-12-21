@@ -1,3 +1,4 @@
+import { dsaChapterNames,dsaBattleEntries } from './dsa-content'
 import { programmingChapterNames } from './programming-chapters'
 import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
@@ -282,6 +283,7 @@ const flowchartData: FlowchartDefinition[] = [
   let progress: Progress = saved ? { ...defaultProgress(), ...JSON.parse(saved) } : defaultProgress()
   const state = {
     chapter: 1,
+    dsaChapter: 18,
     language: 'C' as Language,
     colorTheme: savedColorTheme(),
     layoutDensity: (layoutDensities.includes(localStorage.getItem('codeWithVivekLayout') as LayoutDensity)
@@ -299,6 +301,9 @@ const flowchartData: FlowchartDefinition[] = [
     attempts: {} as Record<string, any>,
     battle: {
       active: false,
+      topic: 'programming' as 'programming'|'dsa',
+      dsaRound: 0,
+      seenDsa: [] as number[],
       languageChoice: 'C' as Language | 'Random',
       turnStartedAt: 0,
       stageDeadline: 0,
@@ -329,7 +334,7 @@ const flowchartData: FlowchartDefinition[] = [
   let battleCountdownHandle: number | undefined
 
   const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
-  const key = () => `${state.language}-${state.experiment}-${state.game}`
+  const key = () => (state.nav==='battle'&&state.battle.topic==='dsa'?'dsa-'+state.battle.dsaRound+'-':'')+`${state.language}-${state.experiment}-${state.game}`
   function isPlayableText(value: unknown): value is string {
     return typeof value === 'string' && value.trim().length > 0
   }
@@ -354,11 +359,13 @@ const flowchartData: FlowchartDefinition[] = [
     return output + escapeHtml(source.slice(cursor))
   }
 
+  function currentExperiment():Experiment { return state.nav==='battle'&&state.battle.topic==='dsa'?dsaBattleEntries[state.battle.dsaRound]:experiments[state.experiment-1] }
+  function currentFlowchart(exp:Experiment){return exp.no>10?exp.flowchart:makeFlowchart(exp.no-1)}
   function ensureAttempt() {
     const k = key()
     if (state.attempts[k]) return state.attempts[k]
-    const exp = experiments[state.experiment - 1]
-    const flowNodes = state.game === 'flowchart' ? makeFlowchart(state.experiment - 1).nodes : undefined
+    const exp = currentExperiment()
+    const flowNodes = state.game === 'flowchart' ? currentFlowchart(exp).nodes : undefined
     const codeFragments = state.game === 'code'
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
@@ -429,6 +436,9 @@ const flowchartData: FlowchartDefinition[] = [
     </div>`
   }
 
+  function renderDsaSelects(){
+    return '<div class="control-row compact-lesson-selects oop-chapter-select"><label><span class="sr-only">DSA Chapter</span><select id="dsaChapterSelect" aria-label="DSA Chapter">'+dsaChapterNames.map((name,i)=>'<option value="'+(i+18)+'" '+(state.dsaChapter===i+18?'selected':'')+'>'+String(i+1).padStart(2,'0')+' · '+escapeHtml(name)+'</option>').join('')+'</select></label></div>'
+  }
   function renderAppearanceSettings() {
     return `<label>Layout<select data-appearance="layout">${layoutDensities.map(layout => `<option ${layout === state.layoutDensity ? 'selected' : ''}>${layout}</option>`).join('')}</select></label>`
   }
@@ -468,7 +478,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderNav() {
-    return `<nav class="nav">${[['home','Home'],['games','Games'],['battle','Battle'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
+    return `<nav class="nav">${[['home','Home'],['games','Programming'],['dsa','DSA'],['battle','Battle'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
   }
 
   function stopBattleTimers() {
@@ -509,6 +519,7 @@ const flowchartData: FlowchartDefinition[] = [
     const languages: Language[] = ['C', 'C++', 'Python', 'Java']
     state.language = state.battle.languageChoice === 'Random' ? languages[Math.floor(Math.random() * languages.length)] : state.battle.languageChoice
     state.battle.mode = 'local'
+    state.battle.seenDsa=[]
     state.battle.round = 1
     state.battle.stage = 0
     state.battle.playerScore = 0
@@ -531,7 +542,12 @@ const flowchartData: FlowchartDefinition[] = [
   function prepareBattleRound() {
     const battleGames: ('algorithm' | 'flowchart' | 'code')[] = ['algorithm', 'flowchart', 'code']
     if (state.battle.stage === 0) {
-      state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
+      if(state.battle.topic==='dsa'){
+        let pool=dsaBattleEntries.map((_,i)=>i).filter(i=>!state.battle.seenDsa.includes(i))
+        if(!pool.length){state.battle.seenDsa=[];pool=dsaBattleEntries.map((_,i)=>i)}
+        state.battle.dsaRound=pool[Math.floor(Math.random()*pool.length)]
+        state.battle.seenDsa.push(state.battle.dsaRound)
+      }else state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
     }
     state.game = battleGames[state.battle.stage]
     state.battle.battleTurn = (state.battle.round + state.battle.stage) % 2 === 1 ? 'player1' : 'player2'
@@ -612,7 +628,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function getBattleBase(exp: Experiment) {
     if (state.game === 'algorithm') return exp.algorithm.filter(isPlayableText)
-    if (state.game === 'flowchart') return makeFlowchart(exp.no - 1).nodes.map(node => node.label)
+    if (state.game === 'flowchart') return currentFlowchart(exp).nodes.map(node => node.label)
     return codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code).map(fragment => fragment.label)
   }
 
@@ -620,7 +636,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!state.battle.active) {
       return `<section class="page-card battle-page">
         <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
-        <div class="battle-language-select"><strong>Choose language</strong><div class="battle-language-options">${(['C', 'C++', 'Python', 'Java', 'Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
+        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['programming','dsa'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${topic==='dsa'?'DSA':'Programming'}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><div class="battle-language-options">${(['C', 'C++', 'Python', 'Java', 'Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
         <div class="battle-mode-grid">
           <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play with 2 Players</strong><small>Take turns on this device</small></button>
           <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
@@ -639,7 +655,7 @@ const flowchartData: FlowchartDefinition[] = [
       </section>`
     }
 
-    const exp = experiments[state.experiment - 1]
+    const exp = currentExperiment()
     const attempt = ensureAttempt()
     const base = getBattleBase(exp)
     if (!state.battle.stepComplete && base.length > 0 && state.battle.sharedMoves.length >= base.length) {
@@ -676,7 +692,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
+    return `<section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
       <div class="experiment-grid">${experiments.map(exp => {
         const completed = experimentComplete(exp.no)
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
@@ -845,7 +861,7 @@ const flowchartData: FlowchartDefinition[] = [
   function renderBattleFlowchart(exp: Experiment) {
     const moves = state.battle.sharedMoves
     if (!moves.length) return ''
-    const full = makeFlowchart(exp.no - 1)
+    const full = currentFlowchart(exp)
     // Only correct placements are drawn; edges appear when both of their nodes exist.
     const nodes = full.nodes.slice(0, moves.length)
     const ids = new Set(nodes.map(node => node.id))
@@ -872,7 +888,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderFlowchartWorkspace(attempt: any, exp: Experiment, limit: number) {
-    const definition = makeFlowchart(exp.no - 1)
+    const definition = currentFlowchart(exp)
     const diagram = Flowchart(definition, attempt)
     const complex = definition.nodes.length > 6 || new Set(definition.nodes.map(node => node.column ?? 0)).size > 1
     return `<div class="workspace flowchart-workspace html-arrangement">
@@ -941,7 +957,7 @@ const flowchartData: FlowchartDefinition[] = [
       next = exp.algorithm.filter(isPlayableText)[index] || ''
       direction = 'Look for the operation beginning with "' + next.split(/\s+/)[0] + '".'
     } else if (state.game === 'flowchart') {
-      const node = makeFlowchart(exp.no - 1).nodes[index]
+      const node = currentFlowchart(exp).nodes[index]
       if (!node) return ''
       next = node.label
       const shapes: Record<FlowchartNodeType, string> = { terminator: 'oval (Start/End)', inputOutput: 'parallelogram (input/output)', process: 'rectangle (processing)', decision: 'diamond (decision)', predefinedProcess: 'predefined process', connector: 'connector' }
@@ -1014,7 +1030,7 @@ const flowchartData: FlowchartDefinition[] = [
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
     const base = state.game === 'algorithm' ? exp.algorithm.filter(isPlayableText)
-      : state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes.map(node => node.label)
+      : state.game === 'flowchart' ? currentFlowchart(exp).nodes.map(node => node.label)
       : state.game === 'code' ? codeFragments!.map(fragment => fragment.label)
       : []
     const progressPercent = state.game === 'quiz'
@@ -1280,17 +1296,18 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function render() {
-    const exp = experiments[state.experiment - 1]
+    const exp = currentExperiment()
     let page = ''
     if (state.nav === 'home') page = renderHome()
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
     else if (state.nav === 'battle') page = renderBattle()
+    else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter)
     else page = renderOopLab(state.chapter, {index:state.experiment-1,lang:state.language,steps:experiments.map(e=>e.algorithm),onSelect:(index,lang)=>{state.experiment=index+1;state.language=lang},onComplete:(mode)=>{if(mode==='Learn')return;state.game=mode.toLowerCase() as GameId;completeGame()}})
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
       ${renderNav()}
-      ${state.nav === 'games' ? renderSelects() : ''}
+      ${state.nav === 'games' ? renderSelects() : state.nav==='dsa'?renderDsaSelects():''}
       ${state.nav === 'awards' || state.nav === 'profile' ? renderStats() : ''}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
@@ -1300,7 +1317,7 @@ const flowchartData: FlowchartDefinition[] = [
     document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
     document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
     bindEvents()
-    if (state.nav === 'games') bindOopLab()
+    if (state.nav === 'games'||state.nav==='dsa') bindOopLab()
   }
 
   function completeGame() {
@@ -1318,6 +1335,9 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelector('#dsaChapterSelect')?.addEventListener('change',e=>{state.dsaChapter=Number((e.target as HTMLSelectElement).value);render()})
+    document.querySelectorAll<HTMLElement>('[data-battle-topic]').forEach(el=>el.addEventListener('click',()=>{state.battle.topic=el.dataset.battleTopic as 'programming'|'dsa';render()}))
+    document.querySelector('#openDsaLab')?.addEventListener('click',()=>{state.nav='dsa';render()})
     document.querySelectorAll<HTMLElement>('[data-open-chapter]').forEach(el=>el.addEventListener('click',()=>{state.chapter=Number(el.dataset.openChapter);state.nav='games';render()}))
     document.querySelector('#chapterSelect')?.addEventListener('change', event => {
       state.chapter = Number((event.target as HTMLSelectElement).value)
@@ -1466,7 +1486,7 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     })
 
-    if (state.nav === 'games') return
+    if (state.nav === 'games'||state.nav==='dsa') return
     const attempt = ensureAttempt()
     const topRun = document.querySelector<HTMLButtonElement>('#runArrangementBtn')
     topRun?.addEventListener('click', () => {
@@ -1511,7 +1531,7 @@ const flowchartData: FlowchartDefinition[] = [
     })
     document.querySelectorAll<HTMLButtonElement>('[data-modification]').forEach(button => button.addEventListener('click', () => {
       if (!codeEditor || codeEditor.disabled) return
-      const exp = experiments[state.experiment - 1]
+      const exp = currentExperiment()
       const choice = modificationsFor(exp.programs[state.language], state.language, exp.no)[Number(button.dataset.modification)]
       const message = document.querySelector<HTMLElement>('#modificationStatus')
       if (!choice || !message) return
@@ -1674,7 +1694,7 @@ const flowchartData: FlowchartDefinition[] = [
       render()
     })
     document.querySelector('#nextIntroLine')?.addEventListener('click', () => {
-      const exp = experiments[state.experiment - 1]
+      const exp = currentExperiment()
       const sourceLines = exp.programs[state.language].split('\n').filter(line => line.trim().length > 0)
       if (state.introLine >= sourceLines.length - 1) {
         if (state.slide < slideSteps.length) goToSlide(state.slide + 1)
@@ -1747,12 +1767,12 @@ const flowchartData: FlowchartDefinition[] = [
       return
     }
     const attempt = ensureAttempt()
-    const exp = experiments[state.experiment - 1]
+    const exp = currentExperiment()
     const limit = progress.mistakes[state.language][state.game]
     if (state.nav === 'battle' ? (!state.battle.active || state.battle.stepComplete) : (attempt.complete || attempt.mistakes >= limit)) return
     const item = attempt.available.find((x: any) => x.id === id)
     if (!item) return
-    const flowNodes = state.game === 'flowchart' ? makeFlowchart(exp.no - 1).nodes : undefined
+    const flowNodes = state.game === 'flowchart' ? currentFlowchart(exp).nodes : undefined
     const codeFragments = state.game === 'code'
       ? codeBlocksFor(exp.programs[state.language], progress.difficulty[state.language].code)
       : undefined
