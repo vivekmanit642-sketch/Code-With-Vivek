@@ -1,5 +1,9 @@
+import { krCatalog } from './kr-content'
+import { ppsSpecs } from './pps-content'
+import { ppsLanguageSource } from './pps-languages'
+import { oopSpecs, type OopLanguage } from './oop-content'
 import { dsaChapterNames,dsaBattleEntries } from './dsa-content'
-import { programmingChapterNames } from './programming-chapters'
+import { programmingChapterNames,programmingCatalog } from './programming-chapters'
 import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
 import { runLocalProgram } from './local-runner'
@@ -301,7 +305,9 @@ const flowchartData: FlowchartDefinition[] = [
     attempts: {} as Record<string, any>,
     battle: {
       active: false,
-      topic: 'programming' as 'programming'|'dsa',
+      topic: 'all' as 'all'|'programming'|'dsa'|'kr'|'pps'|'oop',
+      activePool: [] as Experiment[],
+      poolLanguages: [] as Language[],
       dsaRound: 0,
       seenDsa: [] as number[],
       languageChoice: 'C' as Language | 'Random',
@@ -334,7 +340,7 @@ const flowchartData: FlowchartDefinition[] = [
   let battleCountdownHandle: number | undefined
 
   const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
-  const key = () => (state.nav==='battle'&&state.battle.topic==='dsa'?'dsa-'+state.battle.dsaRound+'-':'')+`${state.language}-${state.experiment}-${state.game}`
+  const key = () => (state.nav==='battle'?'battle-'+state.battle.dsaRound+'-':'')+`${state.language}-${state.experiment}-${state.game}`
   function isPlayableText(value: unknown): value is string {
     return typeof value === 'string' && value.trim().length > 0
   }
@@ -359,7 +365,7 @@ const flowchartData: FlowchartDefinition[] = [
     return output + escapeHtml(source.slice(cursor))
   }
 
-  function currentExperiment():Experiment { return state.nav==='battle'&&state.battle.topic==='dsa'?dsaBattleEntries[state.battle.dsaRound]:experiments[state.experiment-1] }
+  function currentExperiment():Experiment { return state.nav==='battle'&&state.battle.active?state.battle.activePool[state.battle.dsaRound]||experiments[0]:experiments[state.experiment-1] }
   function currentFlowchart(exp:Experiment){return exp.no>10?exp.flowchart:makeFlowchart(exp.no-1)}
   function ensureAttempt() {
     const k = key()
@@ -432,7 +438,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderSelects() {
     return `<div class="control-row compact-lesson-selects oop-chapter-select">
-      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><optgroup label="Programming Chapters"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option>${programmingChapterNames.map((name,i)=>`<option value="${i+4}" ${state.chapter===i+4?'selected':''}>${String(i+2).padStart(2,'0')} · ${name}</option>`).join('')}</optgroup><optgroup label="Practical Labs"><option value="2" ${state.chapter === 2 ? 'selected' : ''}>OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>Basic Code Practical Lab</option></optgroup></select></label>
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><optgroup label="Programming Chapters"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option>${programmingChapterNames.map((name,i)=>`<option value="${i+4}" ${state.chapter===i+4?'selected':''}>${String(i+2).padStart(2,'0')} · ${name}</option>`).join('')}</optgroup><optgroup label="Practical Labs"><option value="2" ${state.chapter === 2 ? 'selected' : ''}>OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>Basic Code Practical Lab</option><option value="33" ${state.chapter===33?'selected':''}>K&amp;R C Programming Lab</option></optgroup></select></label>
     </div>`
   }
 
@@ -515,9 +521,40 @@ const flowchartData: FlowchartDefinition[] = [
 
   }
 
+  type BattleTopic='all'|'programming'|'dsa'|'kr'|'pps'|'oop'
+  function buildBattlePool(topic:BattleTopic,lang:Language):Experiment[]{
+    const adapt=(e:{id:string;title:string;concept:string;steps:string[]},source:string,no:number):Experiment=>{
+      const nodes:FlowchartNode[]=e.steps.map((label,i)=>({id:'b-'+i,label,type:i===0||i===e.steps.length-1?'terminator':/Check|Compare|Repeat|Choose|Test/.test(label)?'decision':/Read|Display/.test(label)?'inputOutput':'process'}))
+      return {no,title:e.title,mission:e.concept,description:e.concept,inputs:[],result:'',algorithm:e.steps,flowchart:{nodes,edges:nodes.slice(1).map((n,i)=>({from:nodes[i].id,to:n.id}))},programs:{C:source,'C++':source,Java:source,Python:source},quiz:[]}
+    }
+    const out:Experiment[]=[]
+    if(topic==='all'||topic==='programming'){
+      out.push(...experiments)
+      for(let ch=4;ch<=17;ch++)out.push(...programmingCatalog(ch).map((e,i)=>adapt(e,e.source(lang,3),500+ch*10+i)))
+    }
+    if(topic==='all'||topic==='dsa')out.push(...dsaBattleEntries)
+    if((topic==='all'||topic==='kr')&&lang==='C')out.push(...krCatalog.map((e,i)=>adapt(e,e.source('C',3),1000+i)))
+    if(topic==='all'||topic==='pps')out.push(...ppsSpecs.map((e,i)=>adapt(e,lang==='C'?e.source('C',3):ppsLanguageSource(e.lab+'-'+e.id,lang,3,e.modification),2000+i)))
+    if((topic==='all'||topic==='oop')&&lang!=='C')out.push(...oopSpecs.map((e,i)=>adapt(e,e.source(lang as OopLanguage,3),3000+i)))
+    return out
+  }
   function startBattle() {
     const languages: Language[] = ['C', 'C++', 'Python', 'Java']
-    state.language = state.battle.languageChoice === 'Random' ? languages[Math.floor(Math.random() * languages.length)] : state.battle.languageChoice
+    const allowed=state.battle.topic==='kr'?(['C'] as Language[]):state.battle.topic==='oop'?languages.filter(l=>l!=='C'):languages
+    state.language = state.battle.languageChoice === 'Random' ? allowed[Math.floor(Math.random() * allowed.length)] : allowed.includes(state.battle.languageChoice)?state.battle.languageChoice:allowed[0]
+    if(state.battle.languageChoice==='Random'){
+      const grouped=new Map<number,{exp:Experiment;lang:Language}[]>()
+      for(const lang of allowed)for(const exp of buildBattlePool(state.battle.topic,lang)){
+        const candidates=grouped.get(exp.no)||[];candidates.push({exp,lang});grouped.set(exp.no,candidates)
+      }
+      const selected=[...grouped.values()].map(c=>c[Math.floor(Math.random()*c.length)])
+      state.battle.activePool=selected.map(c=>c.exp)
+      state.battle.poolLanguages=selected.map(c=>c.lang)
+    }else{
+      state.battle.activePool=buildBattlePool(state.battle.topic,state.language)
+      state.battle.poolLanguages=state.battle.activePool.map(()=>state.language)
+    }
+    state.battle.dsaRound=0
     state.battle.mode = 'local'
     state.battle.seenDsa=[]
     state.battle.round = 1
@@ -542,12 +579,11 @@ const flowchartData: FlowchartDefinition[] = [
   function prepareBattleRound() {
     const battleGames: ('algorithm' | 'flowchart' | 'code')[] = ['algorithm', 'flowchart', 'code']
     if (state.battle.stage === 0) {
-      if(state.battle.topic==='dsa'){
-        let pool=dsaBattleEntries.map((_,i)=>i).filter(i=>!state.battle.seenDsa.includes(i))
-        if(!pool.length){state.battle.seenDsa=[];pool=dsaBattleEntries.map((_,i)=>i)}
-        state.battle.dsaRound=pool[Math.floor(Math.random()*pool.length)]
-        state.battle.seenDsa.push(state.battle.dsaRound)
-      }else state.experiment = experiments[Math.floor(Math.random() * experiments.length)].no
+      let pool=state.battle.activePool.map((_,i)=>i).filter(i=>!state.battle.seenDsa.includes(i))
+      if(!pool.length){state.battle.seenDsa=[];pool=state.battle.activePool.map((_,i)=>i)}
+      state.battle.dsaRound=pool[Math.floor(Math.random()*pool.length)]
+      state.battle.seenDsa.push(state.battle.dsaRound)
+      state.language=state.battle.poolLanguages[state.battle.dsaRound]
     }
     state.game = battleGames[state.battle.stage]
     state.battle.battleTurn = (state.battle.round + state.battle.stage) % 2 === 1 ? 'player1' : 'player2'
@@ -636,7 +672,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!state.battle.active) {
       return `<section class="page-card battle-page">
         <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
-        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['programming','dsa'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${topic==='dsa'?'DSA':'Programming'}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><div class="battle-language-options">${(['C', 'C++', 'Python', 'Java', 'Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
+        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['all','programming','dsa','kr','pps','oop'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${({all:'All Topics',programming:'Programming',dsa:'DSA',kr:'K&R C',pps:'Basic Lab',oop:'OOP Lab'})[topic]}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><small>Choose Random to include all compatible languages and every topic.</small><div class="battle-language-options">${ (state.battle.topic==='kr'?['C'] as const:state.battle.topic==='oop'?['C++','Python','Java','Random'] as const:['C','C++','Python','Java','Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
         <div class="battle-mode-grid">
           <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play with 2 Players</strong><small>Take turns on this device</small></button>
           <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
@@ -692,7 +728,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
+    return `<section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>K&amp;R C Programming Lab</h2><p>8 Chapters · 97 Exercises · C</p></div><button class="primary" data-open-chapter="33">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
       <div class="experiment-grid">${experiments.map(exp => {
         const completed = experimentComplete(exp.no)
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
@@ -1336,7 +1372,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function bindEvents() {
     document.querySelector('#dsaChapterSelect')?.addEventListener('change',e=>{state.dsaChapter=Number((e.target as HTMLSelectElement).value);render()})
-    document.querySelectorAll<HTMLElement>('[data-battle-topic]').forEach(el=>el.addEventListener('click',()=>{state.battle.topic=el.dataset.battleTopic as 'programming'|'dsa';render()}))
+    document.querySelectorAll<HTMLElement>('[data-battle-topic]').forEach(el=>el.addEventListener('click',()=>{state.battle.topic=el.dataset.battleTopic as BattleTopic;if(state.battle.topic==='kr')state.battle.languageChoice='C';if(state.battle.topic==='oop'&&state.battle.languageChoice==='C')state.battle.languageChoice='Java';render()}))
     document.querySelector('#openDsaLab')?.addEventListener('click',()=>{state.nav='dsa';render()})
     document.querySelectorAll<HTMLElement>('[data-open-chapter]').forEach(el=>el.addEventListener('click',()=>{state.chapter=Number(el.dataset.openChapter);state.nav='games';render()}))
     document.querySelector('#chapterSelect')?.addEventListener('change', event => {
