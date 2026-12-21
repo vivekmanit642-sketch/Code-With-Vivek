@@ -190,9 +190,11 @@ type BasicOptions={index:number;lang:ProgramLanguage;steps:string[][];onSelect:(
 let basicOptions:BasicOptions|undefined
 const freshState=(lang:OopLanguage|'C',input:string)=>({index:0,lang,mode:'Algorithm' as Mode,learn:0,chosen:[] as string[],available:[] as string[],hint:0,feedback:'',editor:'',input,output:'',running:false,snapshots:{} as Partial<Record<Mode,ActivitySnapshot>>})
 const oopState=freshState('Java','Vivek'), ppsState=freshState('C',''), basicState=freshState('C','')
-const advancedStates = Array.from({length:29},()=>freshState('C',''))
+const advancedStates = Array.from({length:43},()=>freshState('C',''))
 const krState=freshState('C','')
 let state=oopState, pps=false, basic=false, advanced=0,dsa=0,kr=false
+let openDsaChapter:((chapter:number)=>void)|undefined
+const isPu=()=>dsa>=16&&dsa<=28
 const simulationPositions:Record<string,number>={}
 const simKey=()=>dsa+'-'+state.index
 let advancedCatalog:PpsSpec[]=[]
@@ -320,9 +322,9 @@ function view(){
  '<h3>Available '+(state.mode==='Code'?'Code ':'')+'Blocks</h3>'+(done?'<div class="oop-complete">All blocks completed!</div>':'<div class="oop-blocks">'+state.available.map((l,i)=>'<button data-oop-block="'+i+'" class="'+(state.hint%3===0&&state.hint&&l===list[progress]?'hinted':'')+'"><code>'+esc(l)+'</code></button>').join('')+'</div>')+'</section>'+
  (done&&(state.mode==='Code')?editor():'') )+
  '<nav class="oop-actions oop-next" aria-label="Activity navigation"><button data-oop-action="section-prev" aria-label="Previous section" '+(section===0?'disabled':'')+'>← Previous</button><span style="margin:0" aria-label="Section '+(section+1)+' of '+modes.length+'">'+(section+1)+' / '+modes.length+'</span><button class="oop-primary" data-oop-action="section-next" aria-label="Next section" '+(section===modes.length-1?'disabled':'')+'>Next →</button></nav>'+
- '<div class="oop-actions oop-next"><button data-oop-action="prev" '+(state.index===0?'disabled':'')+'>← Previous Practical</button><button class="oop-primary" data-oop-action="next" '+(state.index===catalog().length-1?'disabled':'')+'>Next Practical →</button></div>'
+ '<div class="oop-actions oop-next"><button data-oop-action="prev" '+(state.index===0&&!(isPu()&&dsa>16)?'disabled':'')+'>← Previous Practical</button><button class="oop-primary" data-oop-action="next" '+(state.index===catalog().length-1&&!(isPu()&&dsa<28)?'disabled':'')+'>Next Practical →</button></div>'
 }
-export function renderOopLab(chapter=2,options?:BasicOptions){kr=chapter===33;pps=chapter===3;basic=chapter===1;advanced=chapter>=4&&chapter<=32?chapter:0;dsa=chapter>=18&&chapter<=32?chapter-17:0;modes=dsa?[...standardModes,'Simulation']:standardModes;advancedCatalog=dsa?dsaCatalog(dsa):advanced?programmingCatalog(advanced):[];basicOptions=options;state=kr?krState:advanced?advancedStates[advanced-4]:basic?basicState:pps?ppsState:oopState;if(basic&&options){basicSpecs.forEach((s,i)=>s.steps=options.steps[i]);if(state.index!==options.index||state.lang!==options.lang){state.index=options.index;state.lang=options.lang;newPractical()}}if(!state.editor)reset();return '<section id="oopLabRoot" class="oop-lab page-card">'+view()+'</section>'}
+export function renderOopLab(chapter=2,options?:BasicOptions,onDsaChapter?:(chapter:number)=>void){openDsaChapter=onDsaChapter;kr=chapter===33;pps=chapter===3;basic=chapter===1;advanced=(chapter>=4&&chapter<=32||chapter>=34&&chapter<=46)?chapter:0;dsa=chapter>=34&&chapter<=46?chapter-18:chapter>=18&&chapter<=32?chapter-17:0;modes=dsa?[...standardModes,'Simulation']:standardModes;advancedCatalog=dsa?dsaCatalog(dsa):advanced?programmingCatalog(advanced):[];basicOptions=options;state=kr?krState:advanced?advancedStates[advanced-4]:basic?basicState:pps?ppsState:oopState;if(basic&&options){basicSpecs.forEach((s,i)=>s.steps=options.steps[i]);if(state.index!==options.index||state.lang!==options.lang){state.index=options.index;state.lang=options.lang;newPractical()}}if(!state.editor)reset();return '<section id="oopLabRoot" class="oop-lab page-card">'+view()+'</section>'}
 const refresh=()=>{const root=document.querySelector('#oopLabRoot');if(root)root.innerHTML=view()}
 const normalize=(x:string)=>x.replace(/\r/g,'').trim()
 async function run(){
@@ -360,8 +362,8 @@ export function bindOopLab(){
  case 'learn-next':state.learn++;break
  case 'section-prev':switchMode(modes[modes.indexOf(state.mode)-1]);break
  case 'section-next':switchMode(modes[modes.indexOf(state.mode)+1]);break
- case 'prev':state.index--;newPractical();break
- case 'next':state.index++;newPractical();break
+ case 'prev':if(state.index===0&&isPu()&&dsa>16){openDsaChapter?.(advanced-1);return}state.index--;newPractical();break
+ case 'next':if(state.index===catalog().length-1&&isPu()&&dsa<28){openDsaChapter?.(advanced+1);return}state.index++;newPractical();break
  case 'restore':if(selectedMod()?.fixedInput!==undefined&&pps)state.input=ppsSpec().sample;state.editor=source();state.output='';break
  case 'sample-alt': if(pps||basic) {state.input=ppsSpec().alternate;state.output=''} break
  case 'sample-default': if(pps||basic) {state.input=ppsSpec().sample;state.output=''} break
@@ -380,5 +382,6 @@ export function bindOopLab(){
  refresh()
  })
 }
+
 
 

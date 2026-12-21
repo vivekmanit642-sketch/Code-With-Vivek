@@ -2,7 +2,7 @@ import { krCatalog } from './kr-content'
 import { ppsSpecs } from './pps-content'
 import { ppsLanguageSource } from './pps-languages'
 import { oopSpecs, type OopLanguage } from './oop-content'
-import { dsaChapterNames,dsaBattleEntries } from './dsa-content'
+import { dsaChapterNames,dsaBattleEntries,puDsaLabNames } from './dsa-content'
 import { programmingChapterNames,programmingCatalog } from './programming-chapters'
 import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
@@ -443,7 +443,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderDsaSelects(){
-    return '<div class="control-row compact-lesson-selects oop-chapter-select"><label><span class="sr-only">DSA Chapter</span><select id="dsaChapterSelect" aria-label="DSA Chapter">'+dsaChapterNames.map((name,i)=>'<option value="'+(i+18)+'" '+(state.dsaChapter===i+18?'selected':'')+'>'+String(i+1).padStart(2,'0')+' · '+escapeHtml(name)+'</option>').join('')+'</select></label></div>'
+    return '<div class="control-row compact-lesson-selects oop-chapter-select"><label><span class="sr-only">DSA Chapter</span><select id="dsaChapterSelect" aria-label="DSA Chapter">'+'<optgroup label="DSA Chapters · 150 Experiments">'+dsaChapterNames.map((name,i)=>'<option value="'+(i+18)+'" '+(state.dsaChapter===i+18?'selected':'')+'>'+String(i+1).padStart(2,'0')+' · '+escapeHtml(name)+'</option>').join('')+'</optgroup><optgroup label="Parul University DSA Lab · 03010503PC02">'+puDsaLabNames.map((name,i)=>'<option value="'+(i+34)+'" '+(state.dsaChapter===i+34?'selected':'')+'>PU Lab '+String(i+1).padStart(2,'0')+' · '+escapeHtml(name)+'</option>').join('')+'</optgroup></select></label></div>'
   }
   function renderAppearanceSettings() {
     return `<label>Layout<select data-appearance="layout">${layoutDensities.map(layout => `<option ${layout === state.layoutDensity ? 'selected' : ''}>${layout}</option>`).join('')}</select></label>`
@@ -726,7 +726,7 @@ const flowchartData: FlowchartDefinition[] = [
       </div>
       <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong>${!state.battle.stepComplete ? `<span class="battle-response" id="battleResponseTimer" data-bonus="${battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)}">⚡ ${((performance.now() - state.battle.turnStartedAt) / 1000).toFixed(1)}s · +${10 + battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)} possible</span>` : ''}<span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
       <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
-      ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : sharedSlots ? `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots}</div>` : ''}
+      ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots || '<div class="empty-note battle-start-note">Correct blocks appear here.</div>'}</div>`}
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
       ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
       ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
@@ -1345,7 +1345,7 @@ const flowchartData: FlowchartDefinition[] = [
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
     else if (state.nav === 'battle') page = renderBattle()
-    else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter)
+    else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter,undefined,(chapter)=>{state.dsaChapter=chapter;render()})
     else page = renderOopLab(state.chapter, {index:state.experiment-1,lang:state.language,steps:experiments.map(e=>e.algorithm),onSelect:(index,lang)=>{state.experiment=index+1;state.language=lang},onComplete:(mode)=>{if(mode==='Learn')return;state.game=mode.toLowerCase() as GameId;completeGame()}})
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
       ${renderHeader()}
@@ -1911,6 +1911,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   render()
+
 
 
 
