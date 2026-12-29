@@ -156,3 +156,35 @@ test('Actual catalog constant-time exercise executes in all four languages',()=>
   assert.equal(result.output.trim(),'1',language)
  }
 })
+
+test('Every Battle catalog case has a genuine successful compiler-run record for its exact source and input',async()=>{
+ const {jobs}=await import('../scripts/catalog-samples.mjs')
+ const {findVerifiedSample}=await import('../src/battle-runner.ts')
+ assert.ok(jobs.size>1300)
+ for(const {language,source,input,title} of jobs.values()){
+  const sample=await findVerifiedSample(language,source,input)
+  assert.equal(sample?.kind,'success',language+': '+title)
+  assert.equal(typeof sample.output,'string')
+ }
+})
+test('Complex DSA code receives verified output in every language without online compiler access',async()=>{
+ const {dsaBattleEntries}=await import('../src/dsa-content.ts')
+ const exercise=dsaBattleEntries[1]
+ for(const language of languages){
+  const canonical=exercise.programs[language],input=exercise.inputs.join('\n')
+  const request={language,canonical,fragments:codeBlocksFor(canonical,'Medium').map(b=>b.source),input}
+  const unsupported=()=>({kind:'unsupported',output:''})
+  let online=0
+  const blocked=async()=>{online++;throw new Error('offline')}
+  const result=await executeArrangedBattleCode(request,unsupported,blocked)
+  assert.equal(result.kind,'verified');assert.equal(result.output.trim(),'5');assert.equal(online,0)
+  assert.match(result.detail,/not a live run/)
+  const retry=await executeArrangedBattleCode(request,unsupported,blocked,true)
+  assert.equal(retry.kind,'verified');assert.equal(online,1);assert.match(retry.detail,/Live compiler unavailable/)
+  const changed=canonical+'\n// changed'
+  const miss=await executeArrangedBattleCode({...request,canonical:changed,fragments:[changed]},unsupported,blocked)
+  assert.equal(miss.kind,'unavailable')
+  const differentInput=await executeArrangedBattleCode({...request,input:'unverified input'},unsupported,blocked)
+  assert.equal(differentInput.kind,'unavailable')
+ }
+})

@@ -88,3 +88,11 @@
 .learn-token-row>code{flex:0 1 auto;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 .learn-token{max-width:100%}
 .learn-workspace .learn-token.wrong input{border-color:#dc2626;color:#b91c1c}
+
+/* Show precisely the typed letters, one per character, only while the blank exists. */
+.learn-token .learn-feedback{display:flex;flex-wrap:wrap;justify-content:center;gap:0;max-width:100%;min-width:0;font:700 13px/18px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.learn-token .learn-feedback:empty{display:none}
+.learn-token .learn-feedback .learn-correct{color:#126b32!important}
+.learn-token .learn-feedback .learn-wrong{color:#b91c1c!important}
+.learn-fill-toolbar .learn-controls button:disabled{background:#e8edf3!important;color:#65758a!important;border-color:#bec9d7!important;opacity:1!important;cursor:not-allowed}
+.learn-execution-detail{margin:8px 0 0;font:12px/1.5 system-ui,sans-serif;color:#c5d4e7}
