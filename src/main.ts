@@ -1,3 +1,4 @@
+import { courseIndex, activityProgress, activities, problemMarkup, positionWorkspace } from './course-index'
 import { krCatalog } from './kr-content'
 import { ppsSpecs } from './pps-content'
 import { ppsLanguageSource } from './pps-languages'
@@ -302,10 +303,12 @@ const flowchartData: FlowchartDefinition[] = [
     introLine: 0,
     introLineKey: '',
     view: 'website' as 'website' | 'mobile',
-    nav: 'games',
+    nav: 'home',
     mobilePickerOpen: false,
     sidebarCollapsed: false,
     mobileNavOpen: false,
+    indexLanguage: 'C' as Language,
+    labSelection: undefined as {index:number;lang:Language}|undefined,
     workspaceFocus: false,
     attempts: {} as Record<string, any>,
     battle: {
@@ -516,6 +519,7 @@ const flowchartData: FlowchartDefinition[] = [
     shell.classList.toggle('sidebar-collapsed',state.sidebarCollapsed)
     shell.classList.toggle('mobile-nav-open',state.mobileNavOpen)
     shell.classList.toggle('workspace-focus',state.workspaceFocus)
+    const drawer=shell.querySelector<HTMLElement>('.mobile-drawer');if(drawer)drawer.inert=!state.mobileNavOpen
     const mobile=window.matchMedia('(max-width: 760px)').matches||state.view==='mobile'
     document.querySelector('#sidebarToggle')?.setAttribute('aria-expanded',String(mobile?state.mobileNavOpen:!state.sidebarCollapsed))
     document.querySelector('#navMore')?.setAttribute('aria-expanded',String(state.mobileNavOpen))
@@ -790,6 +794,7 @@ const flowchartData: FlowchartDefinition[] = [
 
     return `<section class="page-card battle-page battle-live" data-battle-stage="${state.battle.dsaRound}:${state.battle.stage}" data-placed="${state.battle.sharedMoves.length}">
       <div class="battle-heading"><div><span class="eyebrow">ROUND ${state.battle.round} · ${state.battle.stage + 1}/3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-language-badge">${state.language}</span><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
+      ${problemMarkup(exp.title,exp.description,state.language,exp.inputs.join('\n'),exp.result||undefined)}
       <div class="battle-scoreboard" aria-label="Scoreboard">
         <div class="battle-score-card p1 ${activeOne ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-avatar">P1</span><span>Player 1</span></span><strong class="battle-score-value" aria-label="Player 1 score">${state.battle.playerScore}</strong><small>${activeOne ? 'Your turn' : state.battle.stepComplete ? playerOneMoves + ' correct' : 'Waiting'}</small></div>
         <div class="battle-score-card p2 ${activeTwo ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-two-avatar">P2</span><span>Player 2</span></span><strong class="battle-score-value" aria-label="Player 2 score">${state.battle.playerTwoScore}</strong><small>${activeTwo ? 'Your turn' : state.battle.stepComplete ? playerTwoMoves + ' correct' : 'Waiting'}</small></div>
@@ -809,13 +814,36 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    return `<section class="home-intro"><div class="home-welcome"><h1>Welcome to Code With Vivek</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="home-shortcuts">${[['games','Programming','C, C++, Java, Python'],['dsa','DSA','Data Structures & Algorithms'],['battle','Battle','Coding challenges'],['awards','Awards','Your achievements']].map(([id,label,desc])=>`<button type="button" data-nav="${id}" class="home-shortcut">${navIcon(id)}<strong>${label}</strong><small>${desc}</small></button>`).join('')}</div></section><div class="home-labs"><section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Parul University DSA Practical Lab</h2><p>13 Labs · 49 Experiments · 03010503PC02</p></div><button class="primary" data-open-chapter="34">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Dennis Ritchie Programming Lab</h2><p>8 Chapters · 97 Exercises · C</p></div><button class="primary" data-open-chapter="33">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section></div><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div></div>
-      <div class="experiment-grid">${experiments.map(exp => {
-        const completed = experimentComplete(exp.no)
-        return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
-          <span class="exp-number">${completed ? '✓' : String(exp.no).padStart(3,'0')}</span><span><strong>${exp.title}</strong><small>${exp.mission}</small></span>
-        </button>`
-      }).join('')}</div></section><section class="page-card"><div class="section-heading"><div><h2>Programming Chapters 02–15</h2><p>140 experiments · C, C++, Java, Python</p></div></div><div class="experiment-grid">${programmingChapterNames.map((name,i)=>`<button class="experiment-card" data-open-chapter="${i+4}"><span class="exp-number">${String(i+2).padStart(2,'0')}</span><span><strong>${name}</strong><small>10 experiments</small></span></button>`).join('')}</div></section>`
+    const groups=courseIndex()
+    const index=groups.map((course,c)=>{
+      const lang=course.languages.includes(state.indexLanguage)?state.indexLanguage:course.languages[0]
+      const topics=course.topics.map((topic,t)=>{
+        const statuses=topic.items.map(item=>activityProgress(item.chapter,item.index,lang).length)
+        const count=statuses.filter(n=>n===activities.length).length
+        const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+(statuses[i]===activities.length?'index-complete':statuses[i]?'index-started':'')+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+escapeHtml(item.title)+'</span><small aria-label="'+statuses[i]+' of '+activities.length+' activities complete">'+(statuses[i]===activities.length?'✓':statuses[i]+'/'+activities.length)+'</small></button>').join('')
+        return {count,total:topic.items.length,html:'<details class="index-topic '+(count===topic.items.length?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+escapeHtml(topic.title)+'</span><small>'+count+'/'+topic.items.length+'</small></summary><div class="index-practicals">'+rows+'</div></details>'}
+      })
+      const count=topics.reduce((sum,t)=>sum+t.count,0),total=topics.reduce((sum,t)=>sum+t.total,0)
+      return '<details class="index-course '+(count===total?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+escapeHtml(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span><small>'+count+'/'+total+'</small></summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
+    }).join('')
+    return '<section class="course-home"><div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><small>✓ Complete · 1–5 In progress · 0 Not started</small></div><div class="course-index">'+index+'</div></section>'
+  }
+
+  function openPractical(chapter:number,index:number,lang:Language){
+    if(state.battle.active){stopBattleTimers();state.battle.active=false;state.battle.timerRunning=false}
+    state.nav=chapter>=18&&chapter<=32?'dsa':'games'
+    if(state.nav==='dsa')state.dsaChapter=chapter
+    else state.chapter=chapter
+    if(chapter===1){state.experiment=index+1;state.language=lang}
+    state.labSelection={index,lang}
+    state.mobileNavOpen=false
+    state.workspaceFocus=false
+    render()
+    positionWorkspace()
+  }
+
+  function renderDrawer(){
+    return '<button type="button" class="drawer-backdrop" aria-label="Close navigation"></button><aside class="mobile-drawer" aria-label="Navigation menu" inert><div class="drawer-head"><strong>Code with Vivek</strong><button type="button" id="drawerClose" aria-label="Close navigation">×</button></div>'+[['home','Home'],['games','Programming'],['dsa','Data Structures & Algorithms'],['battle','Battle'],['awards','Awards & Progress'],['profile','Profile & Settings']].map(([id,label])=>'<button type="button" data-nav="'+id+'">'+navIcon(id)+'<span>'+label+'</span></button>').join('')+'<button type="button" data-index-labs> '+navIcon('games')+'<span>Practical Labs</span></button></aside>'
   }
 
   function renderProfile() {
@@ -1423,12 +1451,14 @@ const flowchartData: FlowchartDefinition[] = [
     else if (state.nav === 'profile') page = renderProfile()
     else if (state.nav === 'awards') page = renderAwards()
     else if (state.nav === 'battle') page = renderBattle()
-    else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter,undefined,(chapter)=>{state.dsaChapter=chapter;render()})
-    else if(state.chapter>=34&&state.chapter<=46) page=renderOopLab(state.chapter,undefined,(chapter)=>{state.chapter=chapter;render()})
-    else page = renderOopLab(state.chapter, {index:state.experiment-1,lang:state.language,steps:experiments.map(e=>e.algorithm),onSelect:(index,lang)=>{state.experiment=index+1;state.language=lang},onComplete:(mode)=>{if(mode==='Learn')return;state.game=mode.toLowerCase() as GameId;completeGame()}})
+    else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter,undefined,(chapter)=>{state.dsaChapter=chapter;render();positionWorkspace()},state.labSelection)
+    else if(state.chapter>=34&&state.chapter<=46) page=renderOopLab(state.chapter,undefined,(chapter)=>{state.chapter=chapter;render();positionWorkspace()},state.labSelection)
+    else page = renderOopLab(state.chapter, {index:state.experiment-1,lang:state.language,steps:experiments.map(e=>e.algorithm),onSelect:(index,lang)=>{state.experiment=index+1;state.language=lang},onComplete:(mode)=>{if(mode==='Learn')return;state.game=mode.toLowerCase() as GameId;completeGame()}},undefined,state.labSelection)
+    state.labSelection=undefined
     document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell professional-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}" data-section="${state.nav}">
       ${renderHeader()}
       ${renderNav()}
+      ${renderDrawer()}
       <div class="workspace-main" id="workspaceMain">
       ${state.nav === 'games' ? renderSelects() : state.nav==='dsa'?renderDsaSelects():''}
       ${state.nav === 'awards' || state.nav === 'profile' ? renderStats() : ''}
@@ -1474,17 +1504,24 @@ const flowchartData: FlowchartDefinition[] = [
       else state.sidebarCollapsed=!state.sidebarCollapsed
       syncChrome()
     })
+    const closeDrawer=()=>{state.mobileNavOpen=false;syncChrome();document.querySelector<HTMLElement>('#sidebarToggle')?.focus({preventScroll:true})}
+    document.querySelector('#drawerClose')?.addEventListener('click',closeDrawer)
+    document.querySelector('.drawer-backdrop')?.addEventListener('click',closeDrawer)
+    document.querySelector<HTMLElement>('.professional-shell')?.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mobileNavOpen)closeDrawer()})
+    document.querySelector('[data-index-labs]')?.addEventListener('click',()=>{state.nav='home';state.mobileNavOpen=false;render();window.scrollTo(0,0);document.querySelectorAll<HTMLDetailsElement>('.index-course')[2]?.setAttribute('open','')})
+    document.querySelectorAll<HTMLElement>('[data-course-practical]').forEach(el=>el.addEventListener('click',()=>{const [chapter,index,lang]=el.dataset.coursePractical!.split(':');openPractical(Number(chapter),Number(index),lang as Language)}))
+    document.querySelector('#indexLanguage')?.addEventListener('change',e=>{const opened=Array.from(document.querySelectorAll<HTMLDetailsElement>('.course-index details')).map(el=>el.open);state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render();document.querySelectorAll<HTMLDetailsElement>('.course-index details').forEach((el,i)=>el.open=opened[i])})
     document.querySelector('#navMore')?.addEventListener('click',()=>{state.mobileNavOpen=!state.mobileNavOpen;syncChrome()})
     document.querySelector('#workspaceFocus')?.addEventListener('click',()=>{state.workspaceFocus=!state.workspaceFocus;state.mobileNavOpen=false;syncChrome()})
-    document.querySelector('#puLabSelect')?.addEventListener('change',e=>{state.chapter=Number((e.target as HTMLSelectElement).value);render()})
-    document.querySelector('#dsaChapterSelect')?.addEventListener('change',e=>{state.dsaChapter=Number((e.target as HTMLSelectElement).value);render()})
+    document.querySelector('#puLabSelect')?.addEventListener('change',e=>{state.chapter=Number((e.target as HTMLSelectElement).value);render();positionWorkspace()})
+    document.querySelector('#dsaChapterSelect')?.addEventListener('change',e=>{state.dsaChapter=Number((e.target as HTMLSelectElement).value);render();positionWorkspace()})
     document.querySelectorAll<HTMLElement>('[data-battle-topic]').forEach(el=>el.addEventListener('click',()=>{state.battle.topic=el.dataset.battleTopic as BattleTopic;if(state.battle.topic==='kr')state.battle.languageChoice='C';if(state.battle.topic==='oop'&&state.battle.languageChoice==='C')state.battle.languageChoice='Java';render()}))
     document.querySelector('#openDsaLab')?.addEventListener('click',()=>{state.nav='dsa';render()})
     document.querySelectorAll<HTMLElement>('[data-open-chapter]').forEach(el=>el.addEventListener('click',()=>{state.chapter=Number(el.dataset.openChapter);state.nav='games';render()}))
     document.querySelector('#chapterSelect')?.addEventListener('change', event => {
       state.chapter = Number((event.target as HTMLSelectElement).value)
       state.mobilePickerOpen = false
-      render()
+      render();positionWorkspace()
     })
     document.querySelector('#openPpsLab')?.addEventListener('click', () => { state.chapter = 3; state.nav = 'games'; render() })
     document.querySelector('#openOopLab')?.addEventListener('click', () => {
@@ -1498,7 +1535,7 @@ const flowchartData: FlowchartDefinition[] = [
     }))
     document.querySelector('#startBattleBtn')?.addEventListener('click', () => {
       startBattle()
-      render()
+      render();positionWorkspace()
     })
     document.querySelector('#battleAgainBtn')?.addEventListener('click', () => {
       stopBattleTimers()
@@ -1567,7 +1604,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.mobileNavOpen=false
       state.workspaceFocus=false
       render()
-      window.scrollTo({top:0,behavior:'auto'})
+      if(nextNav==='games'||nextNav==='dsa')positionWorkspace();else window.scrollTo({top:0,behavior:'auto'})
     }))
     document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
       state.chapter = 1
@@ -1876,7 +1913,10 @@ const flowchartData: FlowchartDefinition[] = [
         requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
       }
     })
-    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
+    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => {
+      try{const last=JSON.parse(localStorage.getItem('codeWithVivekLastPractical')||'null');if(last){openPractical(last.chapter,last.index,last.lang);return}}catch{}
+      state.nav='games';render();positionWorkspace()
+    })
 
     document.querySelector('#saveProfile')?.addEventListener('click', () => {
       progress.profile.name = (document.querySelector('#profileName') as HTMLInputElement).value

@@ -132,6 +132,7 @@ export function mountLearn(root,config) {
     if(!root.isConnected)return
     let paper='',panel=''
     if(session.mode==='line') {
+      session.visitedLines ||= new Set(); session.visitedLines.add(session.line); if(session.visitedLines.size>=steps.length)config.onComplete?.('Line by Line')
       const item=steps[session.line]||{text:'',index:0}
       paper=rows.map((line,i)=>codeLine(line,i,i===item.index&&!!steps.length,!!line.trim())).join('')+
       (config.expected!==undefined?'<div class="learn-expected"><strong>Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
@@ -219,7 +220,7 @@ export function mountLearn(root,config) {
       case 'note-run':{
         session.noteRunning=true;session.noteResult=null;render()
         const generation=++session.noteGeneration,result=await execute(config,source)
-        if(generation===session.noteGeneration){session.noteRunning=false;session.noteResult=result;if(session.mode==='note')session.refresh?.()}return
+        if(generation===session.noteGeneration){session.noteRunning=false;session.noteResult=result;if(result.success)config.onComplete?.('Notebook');if(session.mode==='note')session.refresh?.()}return
       }
       case 'hint':if(p.active&&!p.hints[p.active]){p.hints[p.active]=true;select(p.active)}return
       case 'next-box':select(nextPending(targets(),p.values,p.active),true);return
@@ -229,7 +230,7 @@ export function mountLearn(root,config) {
         const mask=hidden()
         if(targets().some(t=>!p.solved[t.id]||p.values[t.id]!==t.text))return
         const level=session.level;p.running=true;p.result=null;render()
-        p.result=await execute(config,reconstruct(lines,mask,p.values));p.running=false
+        p.result=await execute(config,reconstruct(lines,mask,p.values));p.running=false;if(p.result.success)config.onComplete?.('Fill the Code')
         if(session.mode==='fill'&&session.level===level&&current()===p)session.refresh?.();return
       }
       default:return
