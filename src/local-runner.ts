@@ -86,7 +86,13 @@ export function runLocalProgram(language: ProgramLanguage, source: string, stdin
         let v: Value
         if (!t) return fail('Missing expression.')
         if (t === '+' || t === '-') v = (t === '-' ? -1 : 1) * number(parse(30))
-        else if (t === '(') { v = parse(); expect(')') }
+        else if (t === '(') {
+          if(!python&&['int','long','float','double'].includes(tokens[p])&&tokens[p+1]===')'){
+            const type=tokens[p];p+=2;const n=number(parse(30))
+            if((type==='int'||type==='long')&&(n>2147483647||n< -2147483648))unsupported('Cast requires full compiler.')
+            v=type==='int'||type==='long'?Math.trunc(n):n
+          }else{v=parse();expect(')')}
+        }
         else if (/^["']/.test(t)) v = decode(t)
         else if (/^\d/.test(t)) v = Number(t)
         else if (tokens[p] === '(') {
@@ -139,12 +145,12 @@ export function runLocalProgram(language: ProgramLanguage, source: string, stdin
     } else {
       body = body.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, match => match.startsWith('/') ? '' : match)
       if (language === 'Java') {
-        body = body.replace(/^\s*import\s+java\.util\.(?:Scanner|\*)\s*;\s*/, '')
-        const wrapped = body.match(/^public\s+class\s+Main\s*\{\s*public\s+static\s+void\s+main\s*\(\s*String\s*\[\s*\]\s*\w+\s*\)\s*\{([\s\S]*)\}\s*\}$/)
+        body = body.replace(/^\s*import\s+java\.(?:util\.(?:Scanner|\*)|io\.\*)\s*;\s*/gm, '').trim()
+        const wrapped = body.match(/^public\s+class\s+Main\s*\{\s*public\s+static\s+void\s+main\s*\(\s*String\s*\[\s*\]\s*\w+\s*\)\s*(?:throws\s+Exception\s*)?\{([\s\S]*)\}\s*\}$/)
         if (!wrapped) return unsupported('Java class or method needs the full compiler.')
         body = wrapped[1]
       } else {
-        body = body.replace(/^\s*#include\s*<(?:stdio\.h|iostream|string|cstdio)>\s*(?:\n|$)/gm, '').replace(/^\s*using\s+namespace\s+std\s*;/, '').trim()
+        body = body.replace(/^\s*#include\s*<(?:stdio\.h|stdlib\.h|string\.h|iostream|string|cstdio|cstdlib|cstring|vector)>\s*(?:\n|$)/gm, '').replace(/^\s*using\s+namespace\s+std\s*;/, '').trim()
         const wrapped = body.match(/^int\s+main\s*\(\s*(?:void)?\s*\)\s*\{([\s\S]*)\}$/)
         if (!wrapped) return unsupported('C/C++ main function needs the full compiler.')
         body = wrapped[1]
@@ -216,6 +222,15 @@ export function runLocalProgram(language: ProgramLanguage, source: string, stdin
           vars.set(name, undefined); types.set(name,type)
           if (decl![2] !== undefined) assign(name, expr(decl![2]))
         } continue
+      }
+      if ((match=line.match(/^(\w+)\s*([+-])=\s*(.+)$/s))) {
+        if(!vars.has(match[1])||vars.get(match[1])===undefined)fail('Undefined variable: '+match[1])
+        const old=number(vars.get(match[1])!),right=number(expr(match[3]))
+        assign(match[1],match[2]==='+'?old+right:old-right);continue
+      }
+      if (!python && (match = line.match(/^(\w+)\s*(\+\+|--)$/))) {
+        if(!vars.has(match[1])||vars.get(match[1])===undefined)fail('Undefined variable: '+match[1])
+        assign(match[1],number(vars.get(match[1])!)+(match[2]==='++'?1:-1));continue
       }
       if ((match = line.match(/^(\w+)\s*=\s*(.+)$/s))) { assign(match[1], expr(match[2])); continue }
       unsupported('Statement needs the full compiler: ' + line.slice(0,100))
