@@ -1,5 +1,5 @@
 import './learn.css'
-import { tokenize, blanks, characters, reconstruct, nextPending, completedRows } from './learn-model.js'
+import { tokenize, blanks, characters, reconstruct, nextPending, completedRows, acceptToken } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
 
 const sessions = new Map()
@@ -108,6 +108,9 @@ export function mountLearn(root,config) {
           if(field.left<viewport.left)scroller.scrollLeft+=field.left-viewport.left-4
           else if(field.right>viewport.right)scroller.scrollLeft+=field.right-viewport.right+4
         }
+        const field=el.getBoundingClientRect()
+        const visibleBottom=window.visualViewport?.height||window.innerHeight
+        if(field.top<60||field.bottom>visibleBottom-65)el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})
       }
     })
     const hint=root.querySelector('[data-learn-action="hint"]')
@@ -153,25 +156,35 @@ export function mountLearn(root,config) {
     root.querySelectorAll('[data-fill-row]').forEach(el=>el.classList.toggle('line-complete',complete[Number(el.dataset.fillRow)]))
     root.querySelector('.learn-fill-code')?.classList.toggle('completed',tokenLists[level].every(t=>p.solved[t.id]))
   }
-  function finishLater(p,t,level) {
-    const generation=p.generation
-    setTimeout(()=>{
-      if(!root.isConnected||p.generation!==generation||p.values[t.id]!==t.text||p.solved[t.id])return
-      p.solved[t.id]=true
-      const activeWas=p.active===t.id
-      const focusWas=root.contains(document.activeElement)
-      if(activeWas)p.active=nextPending(tokenLists[level],p.values,t.id)
-      if(root.isConnected&&session.mode==='fill'&&session.level===level&&current()===p){
-        // Don't disrupt another box being typed in: only replace the completed cell and update controls.
-        const input=[...root.querySelectorAll('[data-learn-token]')].find(el=>el.dataset.learnToken===t.id)
-        const focused=document.activeElement===input
-        if(input){const replacement=document.createElement('code');replacement.className='learn-correct';replacement.textContent=t.text;input.closest('.learn-token').replaceWith(replacement)}
-        const count=targets().filter(x=>p.solved[x.id]).length,total=targets().length
-        const panel=root.querySelector('.learn-panel');if(panel){panel.querySelector('.learn-panel-head span').textContent=count+' / '+total;const bar=panel.querySelector('.learn-progress');bar.setAttribute('aria-valuenow',String(count));bar.firstElementChild.style.width=100*count/total+'%';panel.querySelector('[data-learn-action="fill-run"]').disabled=count!==total||p.running;panel.querySelector('[data-learn-action="next-box"]').disabled=count===total;panel.querySelector('[data-learn-action="hint"]').disabled=count===total||!p.active||!!p.hints[p.active]}
-        syncCompletedLines(p,level)
-        if(activeWas&&p.active)select(p.active,focused&&focusWas)
-      }
-    },1000)
+  function finishNow(p,t,level) {
+    if(!root.isConnected)return
+    const wasActive=p.active===t.id
+    const input=[...root.querySelectorAll('[data-learn-token]')].find(el=>el.dataset.learnToken===t.id)
+    const focused=document.activeElement===input
+    if(!acceptToken(tokenLists[level],p,t.id,p.values[t.id]))return
+    if(session.mode!=='fill'||session.level!==level||current()!==p)return
+    if(input){
+      const replacement=document.createElement('code')
+      replacement.className='learn-correct'
+      replacement.textContent=t.text
+      input.closest('.learn-token').replaceWith(replacement)
+    }
+    const count=targets().filter(x=>p.solved[x.id]).length,total=targets().length
+    const panel=root.querySelector('.learn-panel')
+    if(panel){
+      panel.querySelector('.learn-panel-head span').textContent=count+' / '+total
+      const bar=panel.querySelector('.learn-progress')
+      bar.setAttribute('aria-valuenow',String(count))
+      bar.firstElementChild.style.width=100*count/total+'%'
+      panel.querySelector('[data-learn-action="fill-run"]').disabled=count!==total||p.running
+      panel.querySelector('[data-learn-action="next-box"]').disabled=count===total
+      panel.querySelector('[data-learn-action="hint"]').disabled=count===total||!p.active||!!p.hints[p.active]
+    }
+    const announced=root.querySelector('.learn-sr')
+    if(announced)announced.textContent=count+' of '+total+' completed'
+    syncCompletedLines(p,level)
+    if(wasActive&&p.active)select(p.active,focused)
+    else if(focused&&count===total)panel?.querySelector('[data-learn-action="fill-run"]')?.focus({preventScroll:true})
   }
   root.addEventListener('focusin',e=>{if(e.target.dataset?.learnToken)select(e.target.dataset.learnToken)})
   root.addEventListener('input',e=>{
@@ -183,7 +196,13 @@ export function mountLearn(root,config) {
     const label=e.target.closest('.learn-token'),feedback=label.querySelector('.learn-feedback')
     feedback.innerHTML=characters(e.target.value,t.text).map(c=>'<span class="'+(c.correct?'learn-correct':'learn-wrong')+'">'+esc(c.char)+'</span>').join('')
     select(id)
-    if(e.target.value===t.text){e.target.readOnly=true;label.classList.add('validated');label.querySelector('.learn-answer').hidden=true;finishLater(p,t,session.level)}
+    if(e.target.value===t.text&&!e.isComposing)finishNow(p,t,session.level)
+  })
+  root.addEventListener('compositionend',e=>{
+    const id=e.target.dataset?.learnToken
+    if(!id)return
+    const p=current(),t=targets().find(x=>x.id===id)
+    if(t&&e.target.value===t.text){p.values[id]=e.target.value;finishNow(p,t,session.level)}
   })
   root.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!b||b.disabled)return
@@ -219,9 +238,9 @@ export function mountLearn(root,config) {
   })
   session.refresh=render
   render()
-  // Resume any one-second confirmations interrupted by navigating between activities.
+  // Reconcile any exact values before continuing after a remount.
   for(const level of [1,2,3]){
     const p=session.puzzles[level]
-    for(const t of tokenLists[level])if(p.values[t.id]===t.text&&!p.solved[t.id])finishLater(p,t,level)
+    for(const t of tokenLists[level])if(p.values[t.id]===t.text&&!p.solved[t.id])finishNow(p,t,level)
   }
 }

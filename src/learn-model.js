@@ -40,3 +40,13 @@ export function completedRows(lines, mask, solved) {
     return allDone || (targets.length>0 && targets.every(t=>!!solved[t.id]));
   });
 }
+
+// Complete only exact tokens, synchronously, then advance to the next unsolved token.
+export function acceptToken(tokens, puzzle, id, value) {
+  const token=tokens.find(t=>t.id===id);
+  if(!token||puzzle.solved[id]||value!==token.text)return false;
+  puzzle.values[id]=value;
+  puzzle.solved[id]=true;
+  if(puzzle.active===id)puzzle.active=nextPending(tokens,puzzle.values,id);
+  return true;
+}

@@ -8,6 +8,7 @@ import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
 import './professional.css'
 import { runLocalProgram } from './local-runner'
+import { executeArrangedBattleCode, type BattleExecution } from './battle-runner'
 import { applyModification, modificationsFor, stepConcept } from './learning-assist'
 import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 
@@ -337,6 +338,9 @@ const flowchartData: FlowchartDefinition[] = [
       roundResolved: false,
       stepComplete: false,
       stepWinner: '' as '' | 'Player 1' | 'Player 2' | 'Draw',
+      execution: null as BattleExecution | null,
+      executionRunning: false,
+      executionGeneration: 0,
     },
     installPrompt: null as any,
     offline: !navigator.onLine,
@@ -560,9 +564,9 @@ const flowchartData: FlowchartDefinition[] = [
 
   type BattleTopic='all'|'programming'|'dsa'|'kr'|'pps'|'oop'
   function buildBattlePool(topic:BattleTopic,lang:Language):Experiment[]{
-    const adapt=(e:{id:string;title:string;concept:string;steps:string[]},source:string,no:number):Experiment=>{
+    const adapt=(e:{id:string;title:string;concept:string;steps:string[];sample?:string;input?:boolean},source:string,no:number):Experiment=>{
       const nodes:FlowchartNode[]=e.steps.map((label,i)=>({id:'b-'+i,label,type:i===0||i===e.steps.length-1?'terminator':/Check|Compare|Repeat|Choose|Test/.test(label)?'decision':/Read|Display/.test(label)?'inputOutput':'process'}))
-      return {no,title:e.title,mission:e.concept,description:e.concept,inputs:[],result:'',algorithm:e.steps,flowchart:{nodes,edges:nodes.slice(1).map((n,i)=>({from:nodes[i].id,to:n.id}))},programs:{C:source,'C++':source,Java:source,Python:source},quiz:[]}
+      return {no,title:e.title,mission:e.concept,description:e.concept,inputs:e.sample?[e.sample]:e.input?['Rahul']:[],result:'',algorithm:e.steps,flowchart:{nodes,edges:nodes.slice(1).map((n,i)=>({from:nodes[i].id,to:n.id}))},programs:{C:source,'C++':source,Java:source,Python:source},quiz:[]}
     }
     const out:Experiment[]=[]
     if(topic==='all'||topic==='programming'){
@@ -632,6 +636,9 @@ const flowchartData: FlowchartDefinition[] = [
     state.game = battleGames[state.battle.stage]
     state.battle.battleTurn = (state.battle.round + state.battle.stage) % 2 === 1 ? 'player1' : 'player2'
     state.battle.sharedMoves = []
+    state.battle.executionGeneration++
+    state.battle.execution=null
+    state.battle.executionRunning=false
     state.battle.stepStartScore = [state.battle.playerScore, state.battle.playerTwoScore]
     state.battle.streaks = [0, 0]
     state.battle.feedback = ''
@@ -660,6 +667,27 @@ const flowchartData: FlowchartDefinition[] = [
     render()
   }
 
+  async function autoRunBattleCode() {
+    if(state.game!=='code'||state.battle.timedOut||state.battle.executionRunning||state.battle.execution)return
+    const exp=currentExperiment(),attempt=ensureAttempt()
+    const base=getBattleBase(exp)
+    if(!base.length||attempt.answer.length!==base.length||state.battle.sharedMoves.length!==base.length)return
+    const generation=++state.battle.executionGeneration
+    state.battle.executionRunning=true
+    const result=await executeArrangedBattleCode({
+      language:state.language,
+      canonical:exp.programs[state.language],
+      fragments:attempt.answer.map((block:{source?:string})=>block.source??''),
+      input:exp.inputs.join('\n')
+    },runLocalProgram)
+    // Never let an old compiler response overwrite a new or exited battle.
+    if(generation!==state.battle.executionGeneration||state.nav!=='battle'||!state.battle.active||state.battle.complete)return
+    state.battle.execution=result
+    state.battle.executionRunning=false
+    render()
+    requestAnimationFrame(()=>document.querySelector('#battleExecution')?.scrollIntoView({block:'nearest',behavior:'auto'}))
+  }
+
   function resolveBattleSequence() {
     if (state.battle.stepComplete) return
     const p1 = state.battle.playerScore - state.battle.stepStartScore[0]
@@ -669,9 +697,12 @@ const flowchartData: FlowchartDefinition[] = [
     state.battle.timedOut = state.battle.seconds <= 0
     state.battle.stepWinner = p1 === p2 ? 'Draw' : p1 > p2 ? 'Player 1' : 'Player 2'
     state.battle.timerRunning = false
+    // A completed code round automatically runs the verified assembled source.
+    if(state.game==='code'&&!state.battle.timedOut)void autoRunBattleCode()
   }
 
   function finishBattle() {
+    if(state.battle.executionRunning)return
     stopBattleTimers()
     state.battle.timerRunning = false
     state.battle.complete = true
@@ -770,7 +801,9 @@ const flowchartData: FlowchartDefinition[] = [
         ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<section class="battle-arranged" aria-label="Arrange blocks"><h2>${state.game==='code'?'Arrange Code':'Arrange Algorithm'}</h2><div class="battle-shared-list" data-battle-scroll="arranged" tabindex="0" aria-label="Placed blocks">${sharedSlots}</div></section>`}
       </div>
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
-      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
+      ${state.game==='code'&&exp.inputs.length?'<div class="battle-stdin"><strong>Sample input</strong><pre>'+escapeHtml(exp.inputs.join('\n'))+'</pre></div>':''}
+      ${state.game==='code'&&(state.battle.executionRunning||state.battle.execution)?`<section id="battleExecution" class="battle-execution ${state.battle.execution?.kind||'running'}" role="status" aria-live="polite" aria-busy="${state.battle.executionRunning}"><h2>${state.battle.executionRunning?'Running arranged code…':escapeHtml(state.battle.execution!.label)}</h2><pre>${state.battle.executionRunning?'Executing the completed program automatically.':escapeHtml(state.battle.execution!.output||'(No output)')}</pre></section>`:''}
+      ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn" ${state.battle.executionRunning?'disabled':''}>${state.battle.executionRunning?'Running Code…':state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn" '+(state.battle.executionRunning?'disabled':'')+'>Finish Battle</button>' : ''}</div></div>` : ''}
       <div class="battle-round-status"><span>Correct +10–15 by speed · Wrong −5 · 3 correct +5 combo</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
     </section>`
   }
@@ -944,12 +977,12 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderBattleFlowchart(exp: Experiment) {
     const moves = state.battle.sharedMoves
-    if (!moves.length) return '<section class="battle-flowchart diagram-growing" aria-label="Battle flowchart"><div class="battle-flowchart-heading"><strong>Build Flowchart</strong><span>0/'+currentFlowchart(exp).nodes.length+'</span></div><div class="battle-flowchart-scroll" data-battle-scroll="flow" tabindex="0" aria-label="Flowchart canvas"><p class="battle-empty">Select the first flowchart block.</p></div></section>'
     const full = currentFlowchart(exp)
-    // Only correct placements are drawn; edges appear when both of their nodes exist.
+    // Keep a stable full-size canvas with numbered placeholders. Reveal node content and edges only when correctly placed.
+    if(!full.nodes.length)return '<section class="battle-flowchart"><p class="battle-empty">No flowchart blocks available.</p></section>'
     const nodes = full.nodes.slice(0, moves.length)
     const ids = new Set(nodes.map(node => node.id))
-    const definition = { nodes, edges: full.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)) }
+    const definition = { nodes:full.nodes, edges: full.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)) }
     const diagram = Flowchart(definition, { answer: moves })
     const complete = nodes.length === full.nodes.length
     const ownerTags = nodes.map((node, i) => {
@@ -963,7 +996,7 @@ const flowchartData: FlowchartDefinition[] = [
     return `<section class="battle-flowchart ${complete ? 'diagram-complete' : 'diagram-growing'}" aria-label="Battle flowchart">
       <div class="battle-flowchart-heading"><strong>${complete ? 'Complete Flowchart' : 'Build Flowchart'}</strong><span>${nodes.length}/${full.nodes.length}</span></div>
       <div class="battle-flowchart-scroll" data-battle-scroll="flow" tabindex="0" aria-label="Scrollable flowchart">
-        <svg class="battle-flowchart-diagram" style="--battle-diagram-width:${diagram.width+40}px" viewBox="0 0 ${diagram.width + 40} ${diagram.height}" role="img" aria-label="${complete ? 'Complete flowchart' : 'Flowchart in progress'}"><desc>${escapeHtml(description)}</desc>
+        <svg class="battle-flowchart-diagram" style="--battle-diagram-width:${diagram.width+44}px;--battle-diagram-height:${diagram.height}px" width="${diagram.width+44}" height="${diagram.height}" viewBox="0 0 ${diagram.width + 44} ${diagram.height}" role="img" aria-label="${complete ? 'Complete flowchart' : 'Flowchart in progress'}"><desc>${escapeHtml(description)}</desc>
           <defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>
           ${diagram.svg}${ownerTags}
         </svg>
@@ -1482,6 +1515,7 @@ const flowchartData: FlowchartDefinition[] = [
     })
     document.querySelector('#finishBattleBtn')?.addEventListener('click', finishBattle)
     document.querySelector('#nextBattleStepBtn')?.addEventListener('click', () => {
+      if(state.battle.executionRunning)return
       stopBattleTimers()
       advanceBattleRound()
     })

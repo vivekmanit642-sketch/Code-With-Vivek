@@ -125,3 +125,16 @@
 .professional-shell.workspace-focus>.professional-topbar .focus-toggle{grid-column:1;justify-self:end;width:auto;height:34px;padding:3px 9px}
 .professional-shell.workspace-focus .focus-label{display:inline!important}
 .professional-shell.workspace-focus .workspace-main>footer{display:none}
+
+/* Actual-size flowchart canvas with native touch/wheel scroll and page scroll chaining. */
+.professional-shell .battle-workspace,.professional-shell .battle-flowchart{overflow:visible;min-width:0}
+.professional-shell .battle-workspace .battle-flowchart-scroll{overflow-x:auto!important;overflow-y:auto!important;overscroll-behavior: auto!important;touch-action:pan-x pan-y;scrollbar-gutter:stable;max-width:100%;width:100%;min-height:150px;max-height:min(50dvh,520px)!important;-webkit-overflow-scrolling:touch}
+.professional-shell .battle-flowchart-diagram{width:var(--battle-diagram-width,360px)!important;height:var(--battle-diagram-height,auto)!important;max-width:none!important;max-height:none!important;display:block;flex:none;touch-action:pan-x pan-y}
+.professional-shell .battle-flowchart-diagram *{touch-action:pan-x pan-y}
+.professional-shell .battle-flowchart-scroll:focus-visible,.professional-shell .battle-block-list:focus-visible,.professional-shell .battle-shared-list:focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+.professional-shell .battle-stdin,.professional-shell .battle-execution{border-radius:10px;background:#142136;color:#dce8fa;padding:12px;min-width:0;border:1px solid #40536f}
+.professional-shell .battle-stdin strong,.professional-shell .battle-execution h2{font-size:14px;margin:0 0 6px;color:#dce8fa}
+.professional-shell .battle-execution.success h2,.professional-shell .battle-execution.success pre{color:#86efac}
+.professional-shell .battle-execution.error h2,.professional-shell .battle-execution.unavailable h2{color:#fecaca}
+.professional-shell .battle-stdin pre,.professional-shell .battle-execution pre{margin:0;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){.professional-shell .battle-workspace .battle-flowchart-scroll{max-height:clamp(150px,34dvh,320px)!important}}
