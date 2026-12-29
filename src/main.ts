@@ -671,13 +671,14 @@ const flowchartData: FlowchartDefinition[] = [
     render()
   }
 
-  async function autoRunBattleCode() {
-    if(state.game!=='code'||state.battle.timedOut||state.battle.executionRunning||state.battle.execution)return
+  async function autoRunBattleCode(retry=false) {
+    if(state.game!=='code'||state.battle.timedOut||state.battle.executionRunning||(!retry&&state.battle.execution))return
     const exp=currentExperiment(),attempt=ensureAttempt()
     const base=getBattleBase(exp)
     if(!base.length||attempt.answer.length!==base.length||state.battle.sharedMoves.length!==base.length)return
     const generation=++state.battle.executionGeneration
     state.battle.executionRunning=true
+    if(retry){state.battle.execution=null;render()}
     const result=await executeArrangedBattleCode({
       language:state.language,
       canonical:exp.programs[state.language],
@@ -784,12 +785,14 @@ const flowchartData: FlowchartDefinition[] = [
     const activeTwo = !state.battle.stepComplete && state.battle.battleTurn === 'player2'
     const turnLabel = state.battle.stepComplete ? (state.battle.timedOut ? 'Time is up' : 'Step complete')
       : `Player ${activeOne ? '1' : '2'}'s turn`
-    const sharedSlots = base.map((_, i) => {
-      const move=state.battle.sharedMoves[i]
-      if(!move)return `<div class="battle-shared-slot pending-slot" aria-label="Empty block ${i+1}"><span class="battle-slot-number">${i+1}</span><span>—</span></div>`
-      const content = state.game === 'code' ? `<pre>${highlightSource(move.text)}</pre>` : `<strong>${escapeHtml(move.text)}</strong>`
-      return `<div class="battle-shared-slot filled ${move.owner === 'P1' ? 'p1-block' : 'p2-block'} ${i === state.battle.sharedMoves.length - 1 && state.battle.feedbackType === 'correct' ? 'new-block' : ''}"><span class="battle-slot-number">${i + 1}</span>${content}<b class="${move.owner === 'P1' ? 'owner-player-one' : 'owner-player-two'}">${move.owner}</b></div>`
-    }).join('')
+    const placedCount=state.battle.sharedMoves.length
+    const assembled=state.game==='code' ? attempt.answer.map((block:any)=>block.source??'').join('') : ''
+    const sharedSlots = state.battle.sharedMoves.map((move,i) => {
+      const content = state.game === 'code' ? `<pre>${highlightSource((attempt.answer[i]?.source??move.text).replace(/\r?\n$/,''))}</pre>` : `<strong>${escapeHtml(move.text)}</strong>`
+      return `<div class="battle-shared-slot filled ${move.owner === 'P1' ? 'p1-block' : 'p2-block'}"><span class="battle-slot-number">${i + 1}</span>${content}<b class="${move.owner === 'P1' ? 'owner-player-one' : 'owner-player-two'}">${move.owner}</b></div>`
+    }).join('') + (!state.battle.stepComplete&&placedCount<base.length?`<div class="battle-shared-slot pending-slot"><span class="battle-slot-number">${placedCount+1}</span><span>Select the next block</span></div>`:'')
+    const codeBoard=state.game==='code'&&placedCount===base.length&&base.length>0
+      ? `<div class="battle-code-board" aria-label="Complete source code">${assembled.replace(/\r\n/g,'\n').split('\n').map((line:string,i:number)=>`<div class="battle-code-line"><span>${i+1}</span><pre>${highlightSource(line)||' '}</pre></div>`).join('')}</div>` : sharedSlots
     const progress = base.length ? state.battle.sharedMoves.length / base.length * 100 : 0
 
     return `<section class="page-card battle-page battle-live" data-battle-stage="${state.battle.dsaRound}:${state.battle.stage}" data-placed="${state.battle.sharedMoves.length}">
@@ -803,11 +806,11 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
       <div class="battle-workspace ${state.battle.stepComplete?'step-finished':''}">
         ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
-        ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<section class="battle-arranged" aria-label="Arrange blocks"><h2>${state.game==='code'?'Arrange Code':'Arrange Algorithm'}</h2><div class="battle-shared-list" data-battle-scroll="arranged" tabindex="0" aria-label="Placed blocks">${sharedSlots}</div></section>`}
+        ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<section class="battle-arranged" aria-label="Arrange blocks"><h2>${state.game==='code'?(placedCount===base.length?'Complete Code ✓':'Arrange Code'):(placedCount===base.length?'Complete Algorithm ✓':'Arrange Algorithm')}</h2><div class="battle-shared-list" data-battle-scroll="arranged" tabindex="0" aria-label="Placed blocks">${state.game==='code'?codeBoard:sharedSlots}</div></section>`}
       </div>
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
       ${state.game==='code'&&exp.inputs.length?'<div class="battle-stdin"><strong>Sample input</strong><pre>'+escapeHtml(exp.inputs.join('\n'))+'</pre></div>':''}
-      ${state.game==='code'&&(state.battle.executionRunning||state.battle.execution)?`<section id="battleExecution" class="battle-execution ${state.battle.execution?.kind||'running'}" role="status" aria-live="polite" aria-busy="${state.battle.executionRunning}"><h2>${state.battle.executionRunning?'Running arranged code…':escapeHtml(state.battle.execution!.label)}</h2><pre>${state.battle.executionRunning?'Executing the completed program automatically.':escapeHtml(state.battle.execution!.output||'(No output)')}</pre></section>`:''}
+      ${state.game==='code'&&(state.battle.executionRunning||state.battle.execution)?`<section id="battleExecution" class="battle-execution ${state.battle.execution?.kind||'running'}" role="status" aria-live="polite" aria-busy="${state.battle.executionRunning}"><h2>${state.battle.executionRunning?'Running arranged code…':escapeHtml(state.battle.execution!.label)}</h2><pre>${state.battle.executionRunning?'Executing the completed program automatically.':escapeHtml(state.battle.execution!.output||'(No output)')}</pre>${!state.battle.executionRunning&&state.battle.execution?.kind==='unavailable'?'<button type="button" class="secondary battle-retry" id="retryBattleRun">↻ Retry Run</button>':''}</section>`:''}
       ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn" ${state.battle.executionRunning?'disabled':''}>${state.battle.executionRunning?'Running Code…':state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn" '+(state.battle.executionRunning?'disabled':'')+'>Finish Battle</button>' : ''}</div></div>` : ''}
       <div class="battle-round-status"><span>Correct +10–15 by speed · Wrong −5 · 3 correct +5 combo</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
     </section>`
@@ -1038,10 +1041,10 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderBattleAvailableBlocks(attempt: any) {
     const disabled = attempt.complete || state.battle.stepComplete
-    return `<section class="battle-block-picker" aria-label="Available blocks"><h2>Available Blocks</h2><div class="battle-block-list" data-battle-scroll="available" tabindex="0" aria-label="Scrollable available blocks">${attempt.available.map((item: any) => {
+    return `<section class="battle-block-picker" aria-label="Available blocks"><h2>Available Blocks <small>${attempt.available.length} remaining</small></h2><div class="battle-block-list" data-battle-scroll="available" tabindex="0" aria-label="Scrollable available blocks">${attempt.available.map((item: any) => {
       const label = state.game === 'flowchart' ? item.node?.label : item.text
       const incorrect = attempt.lastIncorrectId === item.id
-      return `<button type="button" class="battle-block ${state.game === 'flowchart' ? 'battle-flow-choice shape-' + item.node.type : ''} ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<span class="battle-card-language">${state.language}</span><pre>${highlightSource(label)}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
+      return `<button type="button" class="battle-block ${state.game === 'flowchart' ? 'battle-flow-choice shape-' + item.node.type : ''} ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<pre>${highlightSource(label.replace(/\r?\n$/,""))}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
     }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></section>`
   }
 
@@ -1555,6 +1558,7 @@ const flowchartData: FlowchartDefinition[] = [
       state.battle.complete = false
       render()
     })
+    document.querySelector('#retryBattleRun')?.addEventListener('click', () => {void autoRunBattleCode(true)})
     document.querySelector('#finishBattleBtn')?.addEventListener('click', finishBattle)
     document.querySelector('#nextBattleStepBtn')?.addEventListener('click', () => {
       if(state.battle.executionRunning)return
@@ -1959,7 +1963,7 @@ const flowchartData: FlowchartDefinition[] = [
     const exp = currentExperiment()
     const limit = progress.mistakes[state.language][state.game]
     if (state.nav === 'battle' ? (!state.battle.active || state.battle.stepComplete) : (attempt.complete || attempt.mistakes >= limit)) return
-    const item = attempt.available.find((x: any) => x.id === id)
+    let item = attempt.available.find((x: any) => x.id === id)
     if (!item) return
     const flowNodes = state.game === 'flowchart' ? currentFlowchart(exp).nodes : undefined
     const codeFragments = state.game === 'code'
@@ -1971,6 +1975,11 @@ const flowchartData: FlowchartDefinition[] = [
       : []
     const expectedIndex = state.nav === 'battle' ? state.battle.sharedMoves.length : attempt.answer.length
     const expected = base[expectedIndex]
+    // Identical visible labels are interchangeable. Place the canonical fragment
+    // (including its original whitespace) rather than rejecting a duplicate card.
+    if(state.game==='code'&&state.nav==='battle'&&item.text===expected){
+      item=attempt.available.find((x:any)=>x.id===`${key()}-${expectedIndex}`)||item
+    }
     const correct = state.game === 'flowchart'
       ? item.node?.id === flowNodes?.[expectedIndex]?.id
       : state.game === 'code'
@@ -1980,7 +1989,7 @@ const flowchartData: FlowchartDefinition[] = [
       attempt.lastIncorrectId = undefined
       attempt.hintLevel = 0
       item.placed = true
-      attempt.available = attempt.available.filter((x: any) => x.id !== id)
+      attempt.available = attempt.available.filter((x: any) => x.id !== item.id)
       attempt.answer.push(item)
       if (state.nav === 'battle') {
         const owner = state.battle.battleTurn === 'player1' ? 'P1' : 'P2'
