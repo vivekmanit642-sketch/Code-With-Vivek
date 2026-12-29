@@ -123,3 +123,36 @@ test('Battle rejects mismatched source, sends actual source to compiler, and rep
  const offline=await executeArrangedBattleCode(req,unsupported,async()=>{throw Error('offline')})
  assert.equal(offline.kind,'unavailable');assert.doesNotMatch(offline.output,/^3$/)
 })
+
+test('Android keyboard whitespace accepted only outside exact tokens',async()=>{
+ const {normalizeTokenInput}=await import('../src/learn-model.js')
+ assert.equal(normalizeTokenInput('string ','string'),'string')
+ assert.equal(normalizeTokenInput('strin','string'),null)
+ assert.equal(normalizeTokenInput('"a b" ','"a b"'),'"a b"')
+ assert.equal(normalizeTokenInput('"a  b"','"a b"'),null)
+})
+test('DSA constant-time example actually runs in browser, with a cast and increment',()=>{
+ const code='#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\nint main(void) {\n int n=5;\n int steps=0;\n steps++;\n printf("%d\\n",(int)(steps));\n return 0;\n}'
+ const result=runLocalProgram('C',code,'')
+ assert.equal(result.kind,'success');assert.equal(result.output.trim(),'1')
+})
+test('Battle polls asynchronous compiler submissions if wait is forbidden',async()=>{
+ const calls=[]
+ const req={language:'Python',canonical:'print(3)',fragments:['print(3)'],input:''}
+ const result=await executeArrangedBattleCode(req,()=>({kind:'unsupported',output:''}),async(url)=>{
+  calls.push(url)
+  if(calls.length===1)return {ok:false,json:async()=>({message:'wait not allowed'})}
+  if(calls.length===2)return {ok:true,json:async()=>({token:'test-token'})}
+  return {ok:true,json:async()=>({status:{id:3,description:'Accepted'},stdout:'3\n'})}
+ })
+ assert.equal(result.kind,'success');assert.equal(result.output,'3\n');assert.equal(calls.length,3)
+})
+
+test('Actual catalog constant-time exercise executes in all four languages',()=>{
+ for(const language of languages){
+  const example=dsaCatalog(1)[0]
+  const result=runLocalProgram(language,example.source(language,3),'')
+  assert.equal(result.kind,'success',language+': '+result.output)
+  assert.equal(result.output.trim(),'1',language)
+ }
+})

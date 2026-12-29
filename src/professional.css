@@ -219,3 +219,26 @@
  .professional-shell .workspace-main #oopLabRoot>.indexed-lesson-selects{grid-template-columns:minmax(0,1fr) 76px!important}
  .course-chooser .index-practical{font-size:12px}
 }
+
+/* Battle uses a vertically stacked, adaptive picker and a larger answer area. */
+.professional-shell .battle-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
+.professional-shell .battle-workspace h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.professional-shell .battle-workspace h2 small{font-size:11px;font-weight:500;color:var(--secondary)}
+.professional-shell .battle-workspace .battle-block-list{min-height:0;max-height:min(26dvh,230px);overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:auto}
+.professional-shell .battle-workspace .battle-shared-list{min-height:0;max-height:min(58dvh,620px);overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+.professional-shell .battle-workspace.step-finished .battle-shared-list{max-height:none;overflow:visible}
+.professional-shell .battle-workspace .battle-flowchart-scroll{min-height:0;max-height:min(58dvh,620px)!important;overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y;scrollbar-gutter:auto}
+.professional-shell .battle-workspace.step-finished .battle-flowchart-scroll{max-height:none!important;overflow:visible!important}
+.professional-shell .battle-flowchart-diagram{width:min(100%,var(--battle-diagram-width,360px))!important;max-width:100%!important;height:auto!important;touch-action:pan-y}
+.professional-shell .battle-flowchart-diagram *{touch-action:pan-y}
+.professional-shell .battle-workspace .battle-block pre,.professional-shell .battle-workspace .battle-shared-slot pre,.professional-shell .battle-code-line pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;overflow-x:hidden;min-width:0;max-width:100%;tab-size:4}
+.professional-shell .battle-workspace .battle-block{min-height:38px;max-width:100%;padding:6px 9px}
+.professional-shell .battle-workspace .battle-block span{min-width:0;overflow-wrap:anywhere}
+.professional-shell .battle-workspace .battle-shared-slot.filled{min-height:34px;padding:5px 7px}
+.professional-shell .battle-shared-slot.filled strong{color:#a7f3bb}
+.battle-code-board{min-width:0;padding:4px 0}
+.battle-code-line{display:grid;grid-template-columns:3ch minmax(0,1fr);align-items:start;gap:8px;padding:2px 3px;font:13px/1.55 ui-monospace,Consolas,monospace;color:#a4e8b4}
+.battle-code-line>span{color:#9babc0;text-align:right;user-select:none}
+.battle-code-line pre{font:inherit;margin:0;color:inherit}
+.battle-code-line pre span{color:inherit}
+.battle-retry{margin-top:9px}

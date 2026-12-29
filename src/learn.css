@@ -80,3 +80,11 @@
 .learn-fill-toolbar .learn-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .learn-fill-toolbar .learn-controls button{min-width:0;min-height:40px;border:1px solid #a6b9d3;border-radius:8px;background:#fff;color:#142b4b;padding:6px 3px;font-size:12px;font-weight:650;white-space:nowrap}
 .learn-fill-toolbar .learn-controls button.learn-primary{background:#166534;color:white;border-color:#166534}
+
+/* Responsive notebook: preserve actual source indentation and wrap narrow lines. */
+.learn-fill-code{overflow-x:hidden}
+.learn-fill-line{width:100%;min-width:0}
+.learn-token-row{flex:1 1 0%;flex-wrap:wrap;white-space:pre-wrap}
+.learn-token-row>code{flex:0 1 auto;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.learn-token{max-width:100%}
+.learn-workspace .learn-token.wrong input{border-color:#dc2626;color:#b91c1c}
