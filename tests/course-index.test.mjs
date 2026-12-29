@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { courseIndex, activities, activityProgress, markActivity, problemMarkup } from '../src/course-index.ts'
+import { courseIndex, activities, activityProgress, markActivity, problemMarkup, courseLocation, renderIndexTree } from '../src/course-index.ts'
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
 test('six course groups include every existing practical with unique chapter/index routes',()=>{
@@ -36,4 +36,14 @@ test('problem statement escapes source data and preserves multiline samples',()=
  assert.match(html,/Print &amp; display/)
  assert.match(html,/<pre>1\n2<\/pre>/)
  assert.match(html,/&lt;3&gt;/)
+})
+test('workspace picker uses the same numbering as the home index',()=>{
+ assert.deepEqual(courseLocation(1,0),{course:'Programming Fundamentals',topic:'Programming Basics',title:'Hello World',courseNumber:'1',topicNumber:'1.1',practicalNumber:'1.1.1'})
+ const html=renderIndexTree('C')
+ assert.equal((html.match(/data-course-practical=/g)||[]).length,513)
+ assert.equal((html.match(/class="index-course /g)||[]).length,6)
+ assert.doesNotMatch(html,/<details[^>]*\bopen(?:\s|=|>)/)
+ assert.match(html,/data-course-practical="1:0:C"/)
+ assert.match(html,/data-course-practical="2:0:Java"/)
+ assert.equal(courseLocation(99,0),null)
 })
