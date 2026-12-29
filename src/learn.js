@@ -1,5 +1,5 @@
 import './learn.css'
-import { tokenize, blanks, characters, reconstruct, nextPending, completedRows, acceptToken } from './learn-model.js'
+import { tokenize, blanks, characters, reconstruct, completedRows, acceptToken } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
 
 const sessions = new Map()
@@ -130,7 +130,7 @@ export function mountLearn(root,config) {
   }
   function render() {
     if(!root.isConnected)return
-    let paper='',panel=''
+    let paper='',panel='',toolbar=''
     if(session.mode==='line') {
       session.visitedLines ||= new Set(); session.visitedLines.add(session.line); if(session.visitedLines.size>=steps.length)config.onComplete?.('Line by Line')
       const item=steps[session.line]||{text:'',index:0}
@@ -146,11 +146,12 @@ export function mountLearn(root,config) {
     }else {
       const p=current(),all=targets(),count=all.filter(t=>p.solved[t.id]).length
       paper=puzzleHtml()+(config.expected!==undefined?'<div class="learn-expected"><strong>Expected Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
-      panel='<section class="learn-panel"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+'<div class="learn-controls">'+button('hint','Hint',!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('next-box','Next Box',count===all.length)+'</div><div class="learn-controls">'+button('fill-run',p.running?'Running…':'Run Code',count!==all.length||p.running,true)+button('fill-reset','↺ Reset',p.running)+'</div>'+terminal(p.result)+(p.result?.success?'<div class="learn-finished">✓ Level '+session.level+' completed!'+(session.level<3?button('next-level','Next Level →'): '')+'</div>':'')+'</section>'
+      toolbar='<section class="learn-fill-toolbar" aria-label="Fill the Code controls"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+'<div class="learn-controls">'+button('fill-reset','↺ Restart',p.running)+button('hint','Hint',!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('fill-run',p.running?'Running…':'▶ Run',count!==all.length||p.running,true)+'</div></section>'
+      panel=p.result?'<section class="learn-panel">'+terminal(p.result)+(p.result.success?'<div class="learn-finished">✓ Level '+session.level+' completed!'+(session.level<3?button('next-level','Next Level →'): '')+'</div>':'')+'</section>':''
     }
     root.innerHTML='<nav class="learn-tabs" aria-label="Learn modes">'+[['line','Line by Line'],['note','Notebook'],['fill','Fill the Code']].map(([id,label])=>'<button type="button" data-learn-mode="'+id+'" aria-pressed="'+(session.mode===id)+'" class="'+(session.mode===id?'selected':'')+'">'+label+'</button>').join('')+'</nav>'+
     (session.mode==='fill'?'<nav class="learn-levels" aria-label="Difficulty">'+[1,2,3].map(i=>'<button type="button" data-learn-level="'+i+'" aria-pressed="'+(session.level===i)+'" class="'+(session.level===i?'selected':'')+'">Level '+i+'</button>').join('')+'</nav>':'')+
-    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div><h3>Solution</h3>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+paper+'</article>'+panel
+    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+'<h3>Solution</h3>'+toolbar+paper+'</article>'+panel
   }
   function syncCompletedLines(p,level) {
     const complete=completedRows(lines,masks[level],p.solved)
@@ -171,21 +172,20 @@ export function mountLearn(root,config) {
       input.closest('.learn-token').replaceWith(replacement)
     }
     const count=targets().filter(x=>p.solved[x.id]).length,total=targets().length
-    const panel=root.querySelector('.learn-panel')
+    const panel=root.querySelector('.learn-fill-toolbar')
     if(panel){
       panel.querySelector('.learn-panel-head span').textContent=count+' / '+total
       const bar=panel.querySelector('.learn-progress')
       bar.setAttribute('aria-valuenow',String(count))
       bar.firstElementChild.style.width=100*count/total+'%'
       panel.querySelector('[data-learn-action="fill-run"]').disabled=count!==total||p.running
-      panel.querySelector('[data-learn-action="next-box"]').disabled=count===total
       panel.querySelector('[data-learn-action="hint"]').disabled=count===total||!p.active||!!p.hints[p.active]
     }
     const announced=root.querySelector('.learn-sr')
     if(announced)announced.textContent=count+' of '+total+' completed'
     syncCompletedLines(p,level)
     if(wasActive&&p.active)select(p.active,focused)
-    else if(focused&&count===total)panel?.querySelector('[data-learn-action="fill-run"]')?.focus({preventScroll:true})
+    else if(focused&&count===total){const run=panel?.querySelector('[data-learn-action="fill-run"]');run?.focus({preventScroll:true});run?.scrollIntoView({block:'nearest',behavior:'auto'})}
   }
   root.addEventListener('focusin',e=>{if(e.target.dataset?.learnToken)select(e.target.dataset.learnToken)})
   root.addEventListener('input',e=>{
@@ -223,7 +223,6 @@ export function mountLearn(root,config) {
         if(generation===session.noteGeneration){session.noteRunning=false;session.noteResult=result;if(result.success)config.onComplete?.('Notebook');if(session.mode==='note')session.refresh?.()}return
       }
       case 'hint':if(p.active&&!p.hints[p.active]){p.hints[p.active]=true;select(p.active)}return
-      case 'next-box':select(nextPending(targets(),p.values,p.active),true);return
       case 'fill-reset':p.generation++;session.puzzles[session.level]=freshPuzzle();break
       case 'next-level':session.level=Math.min(3,session.level+1);break
       case 'fill-run':{

@@ -70,3 +70,13 @@
 .learn-fill-line.line-complete .learn-token-row>code,.learn-fill-line.line-complete .learn-number,.learn-fill-code.completed .learn-token-row>code,.learn-fill-code.completed .learn-number{color:#16803b!important}
 .learn-fill-line.line-complete{background:#eaf7e9;border-bottom-color:#a5d3ad}
 .learn-fill-line.line-complete .learn-token-row>code{font-weight:600}
+
+/* The only Fill controls sit immediately above the editable solution. */
+.learn-fill-toolbar{display:grid;gap:5px;padding:7px 0 9px;min-width:0}
+.learn-fill-toolbar .learn-panel-head{font-size:11px;color:#34516f}
+.learn-fill-toolbar .learn-panel-head span{color:#34516f}
+.learn-fill-toolbar .learn-progress{height:4px;background:#d4e0ed}
+.learn-fill-toolbar .learn-progress span{background:#16803b}
+.learn-fill-toolbar .learn-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.learn-fill-toolbar .learn-controls button{min-width:0;min-height:40px;border:1px solid #a6b9d3;border-radius:8px;background:#fff;color:#142b4b;padding:6px 3px;font-size:12px;font-weight:650;white-space:nowrap}
+.learn-fill-toolbar .learn-controls button.learn-primary{background:#166534;color:white;border-color:#166534}

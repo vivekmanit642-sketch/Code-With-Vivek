@@ -59,3 +59,25 @@ export function positionWorkspace(){
   window.scrollTo({top:Math.max(0,window.scrollY+anchor.getBoundingClientRect().top-offset),behavior:'instant' as ScrollBehavior})
  })
 }
+
+/** The same numbered hierarchy is used by Home and the workspace chooser. */
+export function courseLocation(chapter:number,index:number){
+ for(const [c,course] of courseIndex().entries()) for(const [t,topic] of course.topics.entries()){
+  const i=topic.items.findIndex(item=>item.chapter===chapter&&item.index===index)
+  if(i>=0)return {course:course.title,topic:topic.title,title:topic.items[i].title,courseNumber:String(c+1),topicNumber:(c+1)+'.'+(t+1),practicalNumber:(c+1)+'.'+(t+1)+'.'+(i+1)}
+ }
+ return null
+}
+export function renderIndexTree(language:ProgramLanguage){
+ return courseIndex().map((course,c)=>{
+  const lang=course.languages.includes(language)?language:course.languages[0]
+  const topics=course.topics.map((topic,t)=>{
+   const statuses=topic.items.map(item=>activityProgress(item.chapter,item.index,lang).length)
+   const count=statuses.filter(n=>n===activities.length).length
+   const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+(statuses[i]===activities.length?'index-complete':statuses[i]?'index-started':'')+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+esc(item.title)+'</span><small aria-label="'+statuses[i]+' of '+activities.length+' activities complete">'+(statuses[i]===activities.length?'✓':statuses[i]+'/'+activities.length)+'</small></button>').join('')
+   return {count,total:topic.items.length,html:'<details class="index-topic '+(count===topic.items.length?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+esc(topic.title)+'</span><small>'+count+'/'+topic.items.length+'</small></summary><div class="index-practicals">'+rows+'</div></details>'}
+  })
+  const count=topics.reduce((sum,t)=>sum+t.count,0),total=topics.reduce((sum,t)=>sum+t.total,0)
+  return '<details class="index-course '+(count===total?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+esc(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span><small>'+count+'/'+total+'</small></summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
+ }).join('')
+}
