@@ -41,6 +41,13 @@ export function completedRows(lines, mask, solved) {
   });
 }
 
+// Keyboard suggestions may append a space. Only normalize whitespace outside a
+// token; spaces within quoted literals and all other characters remain exact.
+export function normalizeTokenInput(value, answer) {
+  if(value===answer)return answer;
+  return value.trim()===answer ? answer : null;
+}
+
 // Complete only exact tokens, synchronously, then advance to the next unsolved token.
 export function acceptToken(tokens, puzzle, id, value) {
   const token=tokens.find(t=>t.id===id);
