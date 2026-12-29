@@ -1,5 +1,5 @@
 import './learn.css'
-import { tokenize, blanks, characters, reconstruct, completedRows, acceptToken } from './learn-model.js'
+import { tokenize, blanks, reconstruct, completedRows, acceptToken, normalizeTokenInput } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
 
 const sessions = new Map()
@@ -124,7 +124,7 @@ export function mountLearn(root,config) {
     return '<div class="learn-fill-code'+(count===all.length?' completed':'')+'" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line'+(complete[i]?' line-complete':'')+'" data-fill-row="'+i+'"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
       if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
       const val=p.values[t.id]||''
-      return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(val)+'" '+(val===t.text?'readonly':'')+'><span class="learn-feedback" aria-live="polite">'+characters(val,t.text).map(x=>'<span class="'+(x.correct?'learn-correct':'learn-wrong')+'">'+esc(x.char)+'</span>').join('')+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
+      return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="next" spellcheck="false" value="'+esc(val)+'"><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
     }).join('')+'</div></div>').join('')+'</div>'+
     '<span class="learn-sr" aria-live="polite">'+count+' of '+all.length+' completed</span>'
   }
@@ -188,22 +188,29 @@ export function mountLearn(root,config) {
     else if(focused&&count===total){const run=panel?.querySelector('[data-learn-action="fill-run"]');run?.focus({preventScroll:true});run?.scrollIntoView({block:'nearest',behavior:'auto'})}
   }
   root.addEventListener('focusin',e=>{if(e.target.dataset?.learnToken)select(e.target.dataset.learnToken)})
-  root.addEventListener('input',e=>{
-    const id=e.target.dataset?.learnToken
-    if(!id)return
+  function validateInput(e) {
+    const input=e.target,id=input.dataset?.learnToken
+    if(!id||!root.contains(input)||session.mode!=='fill')return
     const p=current(),t=targets().find(x=>x.id===id)
     if(!t||p.solved[id])return
-    p.values[id]=e.target.value;p.result=null
-    const label=e.target.closest('.learn-token'),feedback=label.querySelector('.learn-feedback')
-    feedback.innerHTML=characters(e.target.value,t.text).map(c=>'<span class="'+(c.correct?'learn-correct':'learn-wrong')+'">'+esc(c.char)+'</span>').join('')
+    p.values[id]=input.value;p.result=null
+    const accepted=normalizeTokenInput(input.value,t.text)
+    if(accepted!==null){
+      select(id)
+      p.values[id]=accepted
+      finishNow(p,t,session.level)
+      return
+    }
+    const wrong=!!input.value&&!t.text.startsWith(input.value)
+    input.setAttribute('aria-invalid',String(wrong))
+    input.closest('.learn-token').classList.toggle('wrong',wrong)
     select(id)
-    if(e.target.value===t.text&&!e.isComposing)finishNow(p,t,session.level)
-  })
-  root.addEventListener('compositionend',e=>{
-    const id=e.target.dataset?.learnToken
-    if(!id)return
-    const p=current(),t=targets().find(x=>x.id===id)
-    if(t&&e.target.value===t.text){p.values[id]=e.target.value;finishNow(p,t,session.level)}
+  }
+  // Android keyboards can keep an exact token in composition. Accept it immediately;
+  // events from the removed input are ignored and the next input receives focus.
+  for(const event of ['input','compositionend','change','keyup'])root.addEventListener(event,validateInput)
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target.dataset?.learnToken){e.preventDefault();validateInput(e)}
   })
   root.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!b||b.disabled)return
