@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test:learn": "node --experimental-strip-types --test tests/learn.test.mjs",
     "preview": "vite preview",
     "android:init": "npx cap init \"Code with Vivek\" com.codewithvivek.app --web-dir dist",
     "android:add": "npx cap add android",

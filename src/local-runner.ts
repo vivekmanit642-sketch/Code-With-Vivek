@@ -36,7 +36,8 @@ function decode(s: string): string {
     ({ n: '\n', r: '\r', t: '\t', '\\': '\\', "'": "'", '"': '"', '0': '\0' })[c] ?? c)
 }
 
-export function runLocalProgram(language: ProgramLanguage, source: string, stdin: string): RunResult {
+export type LearningTrace = { statement: string; before: Record<string, Value | undefined>; after: Record<string, Value | undefined>; output: string }
+export function runLocalProgram(language: ProgramLanguage, source: string, stdin: string, trace?: (frame: LearningTrace) => void): RunResult {
   try {
     if (source.length > 20000 || stdin.length > 10000) unsupported('Program exceeds local learning limits.')
     const python = language === 'Python'
@@ -153,6 +154,9 @@ export function runLocalProgram(language: ProgramLanguage, source: string, stdin
     if (!python && statements[statements.length-1]) return unsupported('A statement may be missing a semicolon.')
     for (const line of statements) {
       if (!line) continue
+      const before = trace ? Object.fromEntries(vars) : {}
+      const previousOutput = output
+      try {
       let match: RegExpMatchArray | null
       if (python && (match = line.match(/^print\((.*)\)$/s))) {
         let end = '\n', sep = ' '; const values: Value[] = []
@@ -215,6 +219,7 @@ export function runLocalProgram(language: ProgramLanguage, source: string, stdin
       }
       if ((match = line.match(/^(\w+)\s*=\s*(.+)$/s))) { assign(match[1], expr(match[2])); continue }
       unsupported('Statement needs the full compiler: ' + line.slice(0,100))
+      } finally { if (trace) trace({ statement: line, before, after: Object.fromEntries(vars), output: output.slice(previousOutput.length) }) }
     }
     return { kind: 'success', output }
   } catch (err) {

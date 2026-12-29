@@ -1,0 +1,212 @@
+import './learn.css'
+import { tokenize, blanks, characters, reconstruct, nextPending } from './learn-model.js'
+import { runLocalProgram } from './local-runner'
+
+const sessions = new Map()
+const ids = {C:103,'C++':105,Python:109,Java:91}
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+const button = (action,label,disabled=false,primary=false) => '<button type="button" data-learn-action="'+action+'" class="'+(primary?'learn-primary':'')+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
+const freshPuzzle = () => ({values:{}, solved:{}, hints:{}, active:'', result:null, running:false, generation:0})
+const progress = (n,total) => '<div class="learn-progress" role="progressbar" aria-valuenow="'+n+'" aria-valuemax="'+total+'" aria-valuemin="0"><span style="width:'+(total?100*n/total:100)+'%"></span></div>'
+const terminal = result => result ? '<section class="learn-terminal" role="status"><strong>'+esc(result.label)+'</strong><pre>'+esc(result.output || '(No output)')+'</pre></section>' : ''
+const codeLine = (line,index,selected,clickable) => {
+  const body='<span class="learn-number">'+(index+1)+'</span><code>'+esc(line)+'</code>'
+  return clickable ? '<button type="button" class="learn-code-line '+(selected?'selected':'')+'" data-learn-line="'+index+'" aria-pressed="'+selected+'">'+body+'</button>' : '<div class="learn-code-line '+(selected?'selected':'')+'">'+body+'</div>'
+}
+const box=(label,value='')=>'<span class="learn-memory"><small>'+esc(label)+'</small><b>'+esc(value)+'</b></span>'
+const arrow='<span class="learn-arrow" aria-hidden="true">→</span>'
+
+function traceFor(config) {
+  const frames = []
+  const result = runLocalProgram(config.language,config.source,config.input,frame=>frames.push(frame))
+  return result.kind==='success' ? frames : []
+}
+function matchingFrames(line,frames) {
+  const trimmed=line.trim()
+  return frames.filter(frame=>trimmed===frame.statement || trimmed===frame.statement+';' ||
+    (frame.statement.length>2 && trimmed.includes(frame.statement) && (trimmed.includes(';') || trimmed.startsWith('print('))))
+}
+function illustration(config,line,index,frames) {
+  const matched=matchingFrames(line,frames)
+  if(matched.length) {
+    const first=matched[0], last=matched[matched.length-1]
+    const delta=Object.entries(last.after).filter(([name,value])=>!(name in first.before)||first.before[name]!==value)
+    const output=matched.map(f=>f.output).join('')
+    if(output) return box('Statement',line.trim())+arrow+box('Console',output)
+    if(delta.length) return box('Statement',line.trim())+arrow+delta.map(([name,value])=>box(name,value===undefined?'unassigned':value)).join('')
+    if(Object.keys(last.after).length) return box('Statement',line.trim())+arrow+Object.entries(last.after).slice(0,5).map(([name,value])=>box(name,value===undefined?'unassigned':value)).join('')
+  }
+  const v=line.trim()
+  // When the local interpreter cannot trace a program, show a concept diagram rather than invented runtime values.
+  if (/^(?:#include|import\b|from\b|using\b)/.test(v)) return box('Library',v)+arrow+box('Program')
+  if (/\b(?:for|while|do)\b/.test(v)) return box('Loop',v)+arrow+box('Condition','check')+arrow+box('Body','repeat ↺')
+  if (/\b(?:if|else|switch|case|match)\b/.test(v)) return box('Condition',v)+arrow+box('True','branch')+box('False','other branch')
+  if (/\b(?:print|printf|println|puts|cout|putchar|fputs)\b/.test(v)) return box('Output statement',v)+arrow+box('Console','result')
+  if (/\b(?:input|scanf|cin|nextInt|nextLine|read|fgets|getchar)\b/.test(v)) return box('Input',config.input||'user value')+arrow+box('Read',v)
+  if (/\b(?:class|interface|struct|enum)\b/.test(v)) return box('Type',v)+arrow+box('Members','data / methods')
+  if (/\b(?:return)\b/.test(v)) return box('Function',v)+arrow+box('Caller')
+  if (/\[[^\]]*\]/.test(v)) return box('Array / Index',v)+arrow+box('Element','access')
+  if (/\b(?:def|void|main)\b/.test(v)||/^\w+\s*\(/.test(v)) return box('Function',v)+arrow+box('Body','instructions')
+  const assignment=v.match(/([A-Za-z_$][\w$]*)\s*=(?!=)\s*(.+?);?$/)
+  if(assignment) return box('Expression',assignment[2])+arrow+box('Memory',assignment[1])
+  if (/^[{}();]+$/.test(v)) return box('Block',v)+arrow+box('Structure','boundary')
+  return box('Statement',v)+arrow+box('Purpose',config.explain(line,index))
+}
+
+async function execute(config, source) {
+  const local=runLocalProgram(config.language,source,config.input)
+  if(local.kind==='success') return {label:'Program output · Browser runner',output:local.output,success:true}
+  try {
+    const response=await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({language_id:ids[config.language],source_code:source,stdin:config.input,cpu_time_limit:2,wall_time_limit:5,memory_limit:128000,enable_network:false}),
+      signal:AbortSignal.timeout(20000)
+    })
+    const data=await response.json()
+    if(!response.ok) throw Error(data.message||'Compiler unavailable')
+    const ok=data.status?.description==='Accepted'
+    return {label:ok?'Program output · Online compiler':(data.status?.description||'Compiler result'),output:[data.stdout,data.stderr,data.compile_output,data.message].filter(Boolean).join('\n'),success:ok}
+  } catch {
+    return {label:'Online compiler unavailable',output:'Execution could not be completed. Please try again online.'+(config.expected?'\n\nExpected sample output (not executed):\n'+config.expected:''),success:false}
+  }
+}
+
+export function mountLearn(root,config) {
+  if(!root) return
+  const key=config.key+'\0'+config.language+'\0'+config.source+'\0'+config.input
+  let session=sessions.get(key)
+  if(!session) {
+    session={mode:'line',line:0,note:0,noteResult:null,noteRunning:false,noteGeneration:0,level:1,puzzles:{1:freshPuzzle(),2:freshPuzzle(),3:freshPuzzle()},frames:traceFor(config)}
+    sessions.set(key,session)
+  }
+  // Bound memory while allowing mode switches to retain progress.
+  if(sessions.size>80) { const oldest=sessions.keys().next().value; if(oldest!==key)sessions.delete(oldest) }
+  const source=config.source.replace(/\r\n/g,'\n')
+  const rows=source.split('\n')
+  const steps=rows.map((text,index)=>({text,index})).filter(x=>x.text.trim())
+  const lines=tokenize(source,config.language)
+  const current=()=>session.puzzles[session.level]
+  const masks=[null,blanks(lines,1),blanks(lines,2),blanks(lines,3)]
+  const tokenLists=masks.map(mask=>mask?lines.flat().filter(t=>mask.has(t.id)):[])
+  const hidden=()=>masks[session.level]
+  const targets=()=>tokenLists[session.level]
+  const remaining=()=>targets().filter(t=>!current().solved[t.id])
+  function select(id,focus=false) {
+    const p=current()
+    if(!targets().some(t=>t.id===id&&!p.solved[id])) return
+    p.active=id
+    root.querySelectorAll('[data-learn-token]').forEach(el=>{
+      const selected=el.dataset.learnToken===id
+      el.closest('.learn-token').classList.toggle('active',selected)
+      const hint=el.closest('.learn-token').querySelector('.learn-answer')
+      hint.hidden=!(selected&&p.hints[el.dataset.learnToken]&&p.values[el.dataset.learnToken]!==targets().find(t=>t.id===el.dataset.learnToken)?.text)
+      if(selected&&focus) el.focus({preventScroll:true})
+    })
+    const hint=root.querySelector('[data-learn-action="hint"]')
+    if(hint) hint.disabled=!!p.hints[id]||p.values[id]===targets().find(t=>t.id===id)?.text
+  }
+  function puzzleHtml() {
+    const p=current(), mask=hidden(), all=targets()
+    if(!remaining().some(t=>t.id===p.active))p.active=remaining()[0]?.id||''
+    const count=all.filter(t=>p.solved[t.id]).length
+    return lines.map((line,i)=>'<div class="learn-fill-line"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
+      if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
+      const val=p.values[t.id]||''
+      return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(val)+'" '+(val===t.text?'readonly':'')+'><span class="learn-feedback" aria-live="polite">'+characters(val,t.text).map(x=>'<span class="'+(x.correct?'learn-correct':'learn-wrong')+'">'+esc(x.char)+'</span>').join('')+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
+    }).join('')+'</div></div>').join('')+
+    '<span class="learn-sr" aria-live="polite">'+count+' of '+all.length+' completed</span>'
+  }
+  function render() {
+    if(!root.isConnected)return
+    let paper='',panel=''
+    if(session.mode==='line') {
+      const item=steps[session.line]||{text:'',index:0}
+      paper=rows.map((line,i)=>codeLine(line,i,i===item.index&&!!steps.length,!!line.trim())).join('')+
+      (config.expected!==undefined?'<div class="learn-expected"><strong>Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
+      panel='<section class="learn-panel"><div class="learn-panel-head"><strong>Line by Line Explanation</strong><span>'+(steps.length?session.line+1:0)+' / '+steps.length+'</span></div><code class="learn-selected-code">'+esc(item.text)+'</code><p>'+esc(config.explain(item.text,item.index))+'</p>'+progress(steps.length?session.line+1:0,steps.length)+'<div class="learn-controls">'+button('line-prev','← Previous',session.line===0)+button('line-next','Next →',session.line>=steps.length-1,true)+'</div></section>'
+    }else if(session.mode==='note') {
+      const item=steps[session.note]||{text:'',index:0}
+      paper=rows.slice(0,session.noteResult?rows.length:item.index+1).map((line,i)=>codeLine(line,i,i===item.index&&!session.noteResult,false)).join('')
+      if(!session.noteResult&&steps.length)paper+='<div class="learn-diagram"><small class="learn-diagram-label">'+(matchingFrames(item.text,session.frames).length?'Memory / output trace':'Concept diagram')+'</small><div class="learn-visual">'+illustration(config,item.text,item.index,session.frames)+'</div><p>'+esc(config.explain(item.text,item.index))+'</p></div>'
+      paper+=terminal(session.noteResult)
+      panel='<section class="learn-panel"><div class="learn-panel-head"><strong>Notebook</strong><span>'+(steps.length?session.note+1:0)+' / '+steps.length+'</span></div>'+progress(steps.length?session.note+1:0,steps.length)+'<div class="learn-controls">'+button('note-reset','↺ Reset',session.noteRunning)+button('note-prev','← Previous',session.note===0||session.noteRunning)+(session.note<steps.length-1?button('note-next','Next →',false,true):button('note-run',session.noteRunning?'Running…':'Run Code',session.noteRunning,true))+'</div></section>'
+    }else {
+      const p=current(),all=targets(),count=all.filter(t=>p.solved[t.id]).length
+      paper=puzzleHtml()+(config.expected!==undefined?'<div class="learn-expected"><strong>Expected Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
+      panel='<section class="learn-panel"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+'<div class="learn-controls">'+button('hint','Hint',!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('next-box','Next Box',count===all.length)+'</div><div class="learn-controls">'+button('fill-run',p.running?'Running…':'Run Code',count!==all.length||p.running,true)+button('fill-reset','↺ Reset',p.running)+'</div>'+terminal(p.result)+(p.result?.success?'<div class="learn-finished">✓ Level '+session.level+' completed!'+(session.level<3?button('next-level','Next Level →'): '')+'</div>':'')+'</section>'
+    }
+    root.innerHTML='<nav class="learn-tabs" aria-label="Learn modes">'+[['line','Line by Line'],['note','Notebook'],['fill','Fill the Code']].map(([id,label])=>'<button type="button" data-learn-mode="'+id+'" aria-pressed="'+(session.mode===id)+'" class="'+(session.mode===id?'selected':'')+'">'+label+'</button>').join('')+'</nav>'+
+    (session.mode==='fill'?'<nav class="learn-levels" aria-label="Difficulty">'+[1,2,3].map(i=>'<button type="button" data-learn-level="'+i+'" aria-pressed="'+(session.level===i)+'" class="'+(session.level===i?'selected':'')+'">Level '+i+'</button>').join('')+'</nav>':'')+
+    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div><h3>Solution</h3>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+paper+'</article>'+panel
+  }
+  function finishLater(p,t,level) {
+    const generation=p.generation
+    setTimeout(()=>{
+      if(!root.isConnected||p.generation!==generation||p.values[t.id]!==t.text||p.solved[t.id])return
+      p.solved[t.id]=true
+      const activeWas=p.active===t.id
+      const focusWas=root.contains(document.activeElement)
+      if(activeWas)p.active=nextPending(tokenLists[level],p.values,t.id)
+      if(root.isConnected&&session.mode==='fill'&&session.level===level&&current()===p){
+        // Don't disrupt another box being typed in: only replace the completed cell and update controls.
+        const input=[...root.querySelectorAll('[data-learn-token]')].find(el=>el.dataset.learnToken===t.id)
+        const focused=document.activeElement===input
+        if(input){const replacement=document.createElement('code');replacement.className='learn-correct';replacement.textContent=t.text;input.closest('.learn-token').replaceWith(replacement)}
+        const count=targets().filter(x=>p.solved[x.id]).length,total=targets().length
+        const panel=root.querySelector('.learn-panel');if(panel){panel.querySelector('.learn-panel-head span').textContent=count+' / '+total;const bar=panel.querySelector('.learn-progress');bar.setAttribute('aria-valuenow',String(count));bar.firstElementChild.style.width=100*count/total+'%';panel.querySelector('[data-learn-action="fill-run"]').disabled=count!==total||p.running;panel.querySelector('[data-learn-action="next-box"]').disabled=count===total;panel.querySelector('[data-learn-action="hint"]').disabled=count===total||!p.active||!!p.hints[p.active]}
+        if(activeWas&&p.active)select(p.active,focused&&focusWas)
+      }
+    },1000)
+  }
+  root.addEventListener('focusin',e=>{if(e.target.dataset?.learnToken)select(e.target.dataset.learnToken)})
+  root.addEventListener('input',e=>{
+    const id=e.target.dataset?.learnToken
+    if(!id)return
+    const p=current(),t=targets().find(x=>x.id===id)
+    if(!t||p.solved[id])return
+    p.values[id]=e.target.value;p.result=null
+    const label=e.target.closest('.learn-token'),feedback=label.querySelector('.learn-feedback')
+    feedback.innerHTML=characters(e.target.value,t.text).map(c=>'<span class="'+(c.correct?'learn-correct':'learn-wrong')+'">'+esc(c.char)+'</span>').join('')
+    select(id)
+    if(e.target.value===t.text){e.target.readOnly=true;label.classList.add('validated');label.querySelector('.learn-answer').hidden=true;finishLater(p,t,session.level)}
+  })
+  root.addEventListener('click',async e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return
+    if(b.dataset.learnMode){session.mode=b.dataset.learnMode;render();return}
+    if(b.dataset.learnLevel){session.level=Number(b.dataset.learnLevel);render();return}
+    if(b.dataset.learnLine!==undefined){session.line=Math.max(0,steps.findIndex(x=>x.index===Number(b.dataset.learnLine)));render();return}
+    const p=current()
+    switch(b.dataset.learnAction){
+      case 'line-prev':session.line=Math.max(0,session.line-1);break
+      case 'line-next':session.line=Math.min(steps.length-1,session.line+1);break
+      case 'note-reset':session.note=0;session.noteResult=null;session.noteGeneration++;break
+      case 'note-prev':session.note=Math.max(0,session.note-1);session.noteResult=null;break
+      case 'note-next':session.note=Math.min(steps.length-1,session.note+1);session.noteResult=null;break
+      case 'note-run':{
+        session.noteRunning=true;session.noteResult=null;render()
+        const generation=++session.noteGeneration,result=await execute(config,source)
+        if(generation===session.noteGeneration){session.noteRunning=false;session.noteResult=result;if(session.mode==='note')session.refresh?.()}return
+      }
+      case 'hint':if(p.active&&!p.hints[p.active]){p.hints[p.active]=true;select(p.active)}return
+      case 'next-box':select(nextPending(targets(),p.values,p.active),true);return
+      case 'fill-reset':p.generation++;session.puzzles[session.level]=freshPuzzle();break
+      case 'next-level':session.level=Math.min(3,session.level+1);break
+      case 'fill-run':{
+        const mask=hidden()
+        if(targets().some(t=>!p.solved[t.id]||p.values[t.id]!==t.text))return
+        const level=session.level;p.running=true;p.result=null;render()
+        p.result=await execute(config,reconstruct(lines,mask,p.values));p.running=false
+        if(session.mode==='fill'&&session.level===level&&current()===p)session.refresh?.();return
+      }
+      default:return
+    }
+    render()
+  })
+  session.refresh=render
+  render()
+  // Resume any one-second confirmations interrupted by navigating between activities.
+  for(const level of [1,2,3]){
+    const p=session.puzzles[level]
+    for(const t of tokenLists[level])if(p.values[t.id]===t.text&&!p.solved[t.id])finishLater(p,t,level)
+  }
+}

@@ -6,6 +6,7 @@ import { oopSpecs, type OopLanguage, type OopSpec } from './oop-content'
 import './oop.css'
 import { ppsLanguageSource, ppsEquivalence } from './pps-languages'
 import { runLocalProgram } from './local-runner'
+import { mountLearn } from './learn.js'
 import { createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
 import { ppsSpecs, type PpsSpec } from './pps-content'
 export type LabModification={label:string;code:string;output:(input:string)=>string;fixedInput?:string}
@@ -313,7 +314,7 @@ function view(){
  const s=spec(),list=target(),done=state.chosen.length===list.length, learn=state.mode==='Learn'
  const progress=learn?state.learn+1:state.chosen.length, section=modes.indexOf(state.mode)
  return '<div class="oop-selects"'+((basic||advanced)?' style="grid-template-columns:minmax(0,1fr) minmax(95px,0.4fr)"':'')+'>'+((basic||advanced)?'':'<label>'+(kr?'Chapter':pps?'Practical Set':'Lab')+'<select id="oopLab">'+Array.from({length:kr?8:pps?7:10},(_,i)=>option(String(i+1),kr?String(i+1)+' · '+krChapterNames[i]:(pps?'Set ':'Lab ')+(i+1),s.lab===i+1)).join('')+'</select></label>')+'<label>'+((basic||advanced||kr)?'Experiment':pps?'Practical':'Challenge')+'<select id="oopChallenge">'+catalog().map((x,i)=>x.lab===s.lab?option(String(i),x.id+' · '+x.title,i===state.index):'').join('')+'</select></label><label>Language<select id="oopLang">'+((kr?['C']:pps||basic||advanced?allLangs:langs).map(l=>option(l,l,l===state.lang)).join(''))+'</select></label></div><div class="oop-tabs'+(dsa?' dsa-tabs':'')+'">'+modes.map(m=>'<button class="'+(m===state.mode?'selected':'')+'" data-oop-mode="'+m+'">'+m+'</button>').join('')+'</div><h2>'+esc(s.title)+'</h2><p class="oop-concept">'+esc(s.concept+(pps&&state.lang!=='C'?ppsEquivalence(s.lab+'-'+s.id,state.lang):''))+'</p>'+
- (dsa?dsaComplexity(dsa,state.index):'')+(state.mode==='Simulation'?dsaSimulation(dsa,state.index,simulationPositions[simKey()]||0):learn?'<section class="oop-workspace"><div class="oop-code">'+lines().map((l,i)=>'<button class="oop-line '+(i===state.learn?'focus':'')+'" data-oop-learn="'+i+'"><span>'+ (i+1)+'</span><code>'+esc(l)+'</code></button>').join('')+'</div><div class="oop-explanation"><strong>Line '+(state.learn+1)+'</strong><p>'+esc(explanation(lines()[state.learn]||''))+'</p></div><div class="oop-actions"><button data-oop-action="learn-prev" '+(state.learn===0?'disabled':'')+'>← Previous Line</button><span>'+progress+' / '+lines().length+'</span><button class="oop-primary" data-oop-action="learn-next" '+(state.learn===lines().length-1?'disabled':'')+'>Next Line →</button></div></section>':
+ (dsa?dsaComplexity(dsa,state.index):'')+(state.mode==='Simulation'?dsaSimulation(dsa,state.index,simulationPositions[simKey()]||0):learn?'<section class="learn-workspace" id="sharedLearn"></section>':
  '<section class="oop-workspace">'+
  '<div class="oop-actions"><span>'+progress+'/'+list.length+' Blocks</span><button data-oop-action="reset">↺ Reset</button><button data-oop-action="hint" '+(done?'disabled':'')+'>💡 Hint</button><button class="oop-primary" data-oop-action="toprun" '+(!done?'disabled':'')+'>▶ '+(state.mode==='Code'?'Run':'Check')+'</button></div><div class="oop-progress"><div style="width:'+100*progress/list.length+'%"></div></div>'+
  (state.hint&&!done?'<div class="oop-hint level-'+((state.hint-1)%3+1)+'"><strong>Hint '+((state.hint-1)%3+1)+'/3</strong> · '+esc((state.hint-1)%3===0?(state.mode==='Code'?explanation(list[progress]):s.concept):(state.hint-1)%3===1?'Starts with: '+list[progress].trim().slice(0,Math.max(2,Math.ceil(list[progress].trim().length/2))):'Choose: '+list[progress].trim())+'</div>':'')+
@@ -325,7 +326,19 @@ function view(){
  '<div class="oop-actions oop-next"><button data-oop-action="prev" '+(state.index===0&&!(isPu()&&dsa>16)?'disabled':'')+'>← Previous Practical</button><button class="oop-primary" data-oop-action="next" '+(state.index===catalog().length-1&&!(isPu()&&dsa<28)?'disabled':'')+'>Next Practical →</button></div>'
 }
 export function renderOopLab(chapter=2,options?:BasicOptions,onDsaChapter?:(chapter:number)=>void){openDsaChapter=onDsaChapter;kr=chapter===33;pps=chapter===3;basic=chapter===1;advanced=(chapter>=4&&chapter<=32||chapter>=34&&chapter<=46)?chapter:0;dsa=chapter>=34&&chapter<=46?chapter-18:chapter>=18&&chapter<=32?chapter-17:0;modes=dsa?[...standardModes,'Simulation']:standardModes;advancedCatalog=dsa?dsaCatalog(dsa):advanced?programmingCatalog(advanced):[];basicOptions=options;state=kr?krState:advanced?advancedStates[advanced-4]:basic?basicState:pps?ppsState:oopState;if(basic&&options){basicSpecs.forEach((s,i)=>s.steps=options.steps[i]);if(state.index!==options.index||state.lang!==options.lang){state.index=options.index;state.lang=options.lang;newPractical()}}if(!state.editor)reset();return '<section id="oopLabRoot" class="oop-lab page-card">'+view()+'</section>'}
-const refresh=()=>{const root=document.querySelector('#oopLabRoot');if(root)root.innerHTML=view()}
+function bindLearn(){
+ if(state.mode!=='Learn')return
+ const s=spec(), lang=state.lang, text=source(), input=s.input?(state.input||''):''
+ let expected:string|undefined
+ try{expected=basic?experimentCatalog[state.index]?.expectedOutput:s.output(3,input)}catch{expected=undefined}
+ mountLearn(document.querySelector('#sharedLearn'),{
+  key:[kr?'kr':advanced|| (basic?1:pps?3:2),state.index].join(':'),
+  language:lang,source:text,input,expected,
+  question:'Write a '+lang+' program for '+s.title.replace(/[.!?]+$/,'')+'. '+s.concept,
+  explain:(line:string)=>explanation(line)
+ })
+}
+const refresh=()=>{const root=document.querySelector('#oopLabRoot');if(root){root.innerHTML=view();bindLearn()}}
 const normalize=(x:string)=>x.replace(/\r/g,'').trim()
 async function run(){
  if(state.running)return
@@ -345,6 +358,7 @@ async function run(){
 }
 export function bindOopLab(){
  const root=document.querySelector('#oopLabRoot');if(!root)return
+ bindLearn()
  root.addEventListener('input',e=>{const el=e.target as HTMLInputElement;if(el.id==='oopEditor')state.editor=el.value;else if(el.id==='oopInput')state.input=el.value})
  root.addEventListener('change',e=>{const el=e.target as HTMLSelectElement;if(el.id==='oopLab')state.index=catalog().findIndex(s=>s.lab===Number(el.value));else if(el.id==='oopChallenge')state.index=Number(el.value);else if(el.id==='oopLang')state.lang=el.value as ProgramLanguage;else return;newPractical();refresh()})
  root.addEventListener('click',e=>{

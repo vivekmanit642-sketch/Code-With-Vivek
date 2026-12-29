@@ -1,0 +1,63 @@
+/* Learn-only styles. Existing arrangement games, editor and DSA simulation are unchanged. */
+.learn-workspace{display:grid;gap:12px;min-width:0;color:#233a56}
+.learn-workspace *{box-sizing:border-box}
+.learn-workspace button{font:inherit;cursor:pointer}
+.learn-tabs,.learn-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.learn-tabs button,.learn-levels button{border:1px solid #c0cde0;border-radius:12px;background:#fff;color:#233a56;min-height:44px;padding:8px 4px;font-weight:650;font-size:clamp(12px,2.8vw,15px)}
+.learn-tabs button.selected,.learn-levels button.selected{background:#142b4b;color:#fff;border-color:#142b4b}
+.learn-paper{position:relative;min-width:0;padding:18px 18px 14px 25px;border:1px solid #e7d8ba;border-radius:16px;background-color:#fcf6e7;background-image:repeating-linear-gradient(transparent 0px,transparent 31px,#b9cce5 31px,#b9cce5 32px);background-position:0 12px;color:#234a79;box-shadow:0 3px 12px #142b4b14}
+.learn-paper:before{position:absolute;content:"";left:16px;top:47px;bottom:12px;width:1px;background:#dfa3a3;pointer-events:none}
+.learn-binding{display:flex;justify-content:space-around;max-width:340px;margin:-25px auto 12px;gap:10px}
+.learn-binding i{height:18px;width:8px;background:#9e998e;border-radius:10px;box-shadow:inset 2px 0 #ffffff66}
+.learn-paper h3{color:#234a79;font-size:18px;margin:4px 0 8px;line-height:1.5;font-style:italic}
+.learn-question{padding:0 0 10px;line-height:1.6}
+.learn-question strong,.learn-expected strong{color:#a54b42}
+.learn-question p{margin:3px 0 0;color:#234a79}
+.learn-code-line,.learn-fill-line{display:flex;align-items:flex-start;gap:9px;width:100%;min-width:0;min-height:32px;padding:5px 4px;color:#234a79;border:0;border-radius:5px;background:transparent;text-align:left}
+.learn-code-line.selected{background:#dce8fa}
+.learn-code-line code,.learn-token-row code{font:500 14px/22px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;background:none;color:inherit;padding:0;overflow-wrap:normal}
+.learn-code-line code{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.learn-number{flex:0 0 20px;color:#746550;font:12px/22px ui-monospace,monospace;text-align:right;user-select:none}
+.learn-fill-line{padding:5px 0;gap:6px}
+.learn-token-row{display:flex;align-items:flex-start;flex-wrap:wrap;gap:0;min-width:0;max-width:100%;flex:1}
+.learn-token-row>code{display:inline-block;padding-top:6px}
+.learn-token{display:inline-flex;align-items:center;flex-direction:column;gap:3px;width:68px;max-width:100%;margin:0 2px 4px;min-width:0}
+.learn-token input{width:100%;min-width:0;height:34px;border:1px solid #a6b9d3;border-radius:999px;background:#fff;color:#234a79;font:500 14px ui-monospace,monospace;text-align:center;padding:3px 7px;outline:none}
+.learn-token.active input{border:2px solid #3972c2}
+.learn-token.validated input{border:2px solid #16803b}
+.learn-feedback,.learn-answer{font:600 13px/18px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;max-width:100%}
+.learn-feedback:empty{display:none}
+.learn-token .learn-answer{color:#8a6318}
+.learn-answer[hidden]{display:none}
+.learn-paper .learn-correct{color:#16803b!important;font-weight:650}
+.learn-paper .learn-wrong{color:#dc2626!important}
+.learn-expected,.learn-input{margin:8px 0;color:#234a79;padding:4px 0}
+.learn-paper pre,.learn-terminal pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 14px/1.55 ui-monospace,monospace}
+.learn-panel{display:grid;gap:12px;background:#142b4b;color:#fff;padding:16px;border-radius:14px;min-width:0}
+.learn-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:#93c5fd}
+.learn-panel-head span{color:#dce8fa;white-space:nowrap}
+.learn-panel p{margin:0;color:#fff;line-height:1.6}
+.learn-selected-code{white-space:pre-wrap;overflow-wrap:anywhere;background:#203d62;color:#86efac;padding:10px;border-radius:9px;font:500 14px/1.5 ui-monospace,monospace}
+.learn-progress{height:5px;background:#385477;border-radius:8px;overflow:hidden}
+.learn-progress span{display:block;height:100%;background:#86efac;transition:width .25s}
+.learn-controls{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.learn-controls button,.learn-finished button{flex:1 1 auto;min-height:40px;padding:8px 12px;border:1px solid #83a0c1;border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:600}
+.learn-controls button.learn-primary{background:#fff;color:#142b4b;border-color:#fff}
+.learn-workspace button:disabled{opacity:.48;cursor:not-allowed}
+.learn-workspace button:focus-visible,.learn-token input:focus-visible{outline:2px solid #5285e8;outline-offset:2px}
+.learn-terminal{display:grid;gap:4px;background:#091729;color:#86efac;padding:12px;border-radius:10px;min-width:0}
+.learn-terminal strong{color:#dce8fa;font-size:13px}
+.learn-diagram{border-top:1px solid #b9cce5;border-bottom:1px solid #b9cce5;padding:16px 2px;animation:learn-appear .35s ease-out}
+.learn-diagram p{margin:10px 0 0;color:#234a79;text-align:center;font-size:14px}
+.learn-visual{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;min-height:82px}
+.learn-memory{display:grid;gap:5px;min-width:68px;max-width:100%;padding:10px;border:1px solid #5285e8;border-radius:9px;background:#eef4ff;color:#234a79;text-align:center;animation:learn-appear .45s ease both}
+.learn-memory small{font-size:11px;color:#526785}
+.learn-memory b{font:600 15px/1.4 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.learn-arrow{font-size:22px;color:#3972c2;animation:learn-appear .3s ease-out}
+.learn-finished{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:#86efac}
+.learn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes learn-appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){.learn-paper{padding:16px 9px 12px 20px}.learn-paper:before{left:12px}.learn-panel{padding:12px}.learn-token{width:64px}.learn-number{flex-basis:17px}.learn-code-line code,.learn-token-row code{font-size:13px}.learn-controls button{font-size:13px;padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){.learn-workspace *, .learn-workspace *:before{animation:none!important;transition:none!important}}
+
+.learn-diagram-label{display:block;text-align:center;color:#526785;font-size:11px;margin-bottom:8px}
