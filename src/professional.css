@@ -242,3 +242,6 @@
 .battle-code-line pre{font:inherit;margin:0;color:inherit}
 .battle-code-line pre span{color:inherit}
 .battle-retry{margin-top:9px}
+
+.professional-shell .battle-execution.verified h2,.professional-shell .battle-execution.verified pre{color:#a7f3d0}
+.professional-shell .battle-execution-detail{font:12px/1.5 system-ui,sans-serif;margin:8px 0 0;color:#c5d4e7;overflow-wrap:anywhere}
