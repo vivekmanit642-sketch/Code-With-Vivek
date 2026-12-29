@@ -29,3 +29,24 @@ export function nextPending(tokens, values, active) {
   const index = tokens.findIndex(t=>t.id===active);
   return tokens.slice(index+1).find(t=>values[t.id]!==t.text)?.id || pending[0].id;
 }
+
+// A supplied-only row is marked complete when the entire puzzle is solved.
+// A row containing blanks is complete once every blank on that row is solved.
+export function completedRows(lines, mask, solved) {
+  const allDone=lines.every(line=>line.every(t=>!mask.has(t.id)||solved[t.id]));
+  return lines.map(line=>{
+    if(!line.some(t=>!t.space))return false;
+    const targets=line.filter(t=>mask.has(t.id));
+    return allDone || (targets.length>0 && targets.every(t=>!!solved[t.id]));
+  });
+}
+
+// Complete only exact tokens, synchronously, then advance to the next unsolved token.
+export function acceptToken(tokens, puzzle, id, value) {
+  const token=tokens.find(t=>t.id===id);
+  if(!token||puzzle.solved[id]||value!==token.text)return false;
+  puzzle.values[id]=value;
+  puzzle.solved[id]=true;
+  if(puzzle.active===id)puzzle.active=nextPending(tokens,puzzle.values,id);
+  return true;
+}

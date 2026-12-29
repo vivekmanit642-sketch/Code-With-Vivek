@@ -47,7 +47,8 @@
 .learn-controls button,.learn-finished button{flex:1 1 auto;min-height:40px;padding:8px 12px;border:1px solid #83a0c1;border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:600}
 .learn-controls button.learn-primary{background:#fff;color:#142b4b;border-color:#fff}
 .learn-workspace button:disabled{opacity:.48;cursor:not-allowed}
-.learn-workspace button:focus-visible,.learn-token input:focus-visible{outline:2px solid #5285e8;outline-offset:2px}
+.learn-workspace button:focus-visible{outline:2px solid #5285e8;outline-offset:2px}
+.learn-workspace .learn-token input:focus,.learn-workspace .learn-token input:focus-visible{border:2px solid #3972c2;outline:none!important;box-shadow:none!important}
 .learn-terminal{display:grid;gap:4px;background:#091729;color:#86efac;padding:12px;border-radius:10px;min-width:0}
 .learn-terminal strong{color:#dce8fa;font-size:13px}
 .learn-diagram{border-top:1px solid #b9cce5;border-bottom:1px solid #b9cce5;padding:16px 2px;animation:learn-appear .35s ease-out}
@@ -64,3 +65,8 @@
 @media(prefers-reduced-motion:reduce){.learn-workspace *, .learn-workspace *:before{animation:none!important;transition:none!important}}
 
 .learn-diagram-label{display:block;text-align:center;color:#526785;font-size:11px;margin-bottom:8px}
+
+/* Retain notebook indexing and show only verified lines in green. */
+.learn-fill-line.line-complete .learn-token-row>code,.learn-fill-line.line-complete .learn-number,.learn-fill-code.completed .learn-token-row>code,.learn-fill-code.completed .learn-number{color:#16803b!important}
+.learn-fill-line.line-complete{background:#eaf7e9;border-bottom-color:#a5d3ad}
+.learn-fill-line.line-complete .learn-token-row>code{font-weight:600}

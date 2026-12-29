@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {tokenize,blanks,characters,reconstruct,nextPending} from '../src/learn-model.js'
+import {tokenize,blanks,characters,reconstruct,nextPending,completedRows,acceptToken} from '../src/learn-model.js'
 import {runLocalProgram} from '../src/local-runner.ts'
-import {experimentCatalog,createCanonicalProgram} from '../src/programs.ts'
+import {executeArrangedBattleCode} from '../src/battle-runner.ts'
+import {experimentCatalog,createCanonicalProgram,codeBlocksFor} from '../src/programs.ts'
 import {oopSpecs} from '../src/oop-content.ts'
 import {ppsSpecs} from '../src/pps-content.ts'
 import {ppsLanguageSource} from '../src/pps-languages.ts'
@@ -25,6 +26,8 @@ test('Every catalog source round-trips at all three difficulty levels',()=>{
     assert.equal(reconstruct(lines,mask,values),source.replace(/\r\n/g,'\n'))
     if(level===3)assert.equal(mask.size,tokens.length)
   }
+  // Battle fragments must preserve every source character, including whitespace.
+  for(const difficulty of ['Easy','Medium','Hard'])assert.equal(codeBlocksFor(source,difficulty).map(b=>b.source).join(''),source)
   count++
  }
  for(const lang of languages){
@@ -64,4 +67,59 @@ test('Whitespace, indentation, escaped strings and operators remain unchanged',(
  const source='    print("a\\n b", end="")\n\tvalue += 1\n\n# comment'
  const tokens=tokenize(source,'Python'),mask=blanks(tokens,3)
  assert.equal(reconstruct(tokens,mask,Object.fromEntries(tokens.flat().map(t=>[t.id,t.text]))),source)
+})
+
+test('Rows turn green only after every blank in that row is solved, and the whole source turns green after completion',()=>{
+ const lines=tokenize('header\n    a = b\n    c = d\n\nend','Python')
+ const targets=[lines[1][1],lines[1][5],lines[2][1]]
+ const mask=new Set(targets.map(t=>t.id))
+ const solved={}
+ assert.deepEqual(completedRows(lines,mask,solved),[false,false,false,false,false])
+ solved[targets[0].id]=true
+ assert.equal(completedRows(lines,mask,solved)[1],false)
+ solved[targets[1].id]=true
+ assert.deepEqual(completedRows(lines,mask,solved),[false,true,false,false,false])
+ solved[targets[2].id]=true
+ assert.deepEqual(completedRows(lines,mask,solved),[true,true,true,false,true])
+ assert.deepEqual(completedRows(lines,mask,{}),[false,false,false,false,false])
+})
+
+test('An exact blank is accepted and the next blank selected in the same call',()=>{
+ const tokens=[{id:'a',text:'int'},{id:'b',text:'main'},{id:'c',text:'('}]
+ const puzzle={active:'a',values:{},solved:{}}
+ assert.equal(acceptToken(tokens,puzzle,'a','in'),false)
+ assert.equal(puzzle.active,'a')
+ assert.equal(acceptToken(tokens,puzzle,'a','int'),true)
+ assert.equal(puzzle.solved.a,true)
+ assert.equal(puzzle.active,'b')
+ assert.equal(acceptToken(tokens,puzzle,'a','int'),false)
+ assert.equal(acceptToken(tokens,puzzle,'b','main'),true)
+ assert.equal(puzzle.active,'c')
+ assert.equal(acceptToken(tokens,puzzle,'c','('),true)
+ assert.equal(puzzle.active,'')
+})
+test('Battle executes the exact arrangement with sample input, in each of the four languages',async()=>{
+ for(const language of languages){
+  const canonical=createCanonicalProgram(language,4)
+  const fragments=codeBlocksFor(canonical,'Easy').map(b=>b.source)
+  const result=await executeArrangedBattleCode({language,canonical,fragments,input:'12\n8'},runLocalProgram,async()=>{throw Error('Unexpected online request')})
+  assert.equal(result.kind,'success',language)
+  assert.equal(result.output.trim(),'20',language)
+ }
+})
+test('Battle rejects mismatched source, sends actual source to compiler, and reports compiler errors honestly',async()=>{
+ const req={language:'Python',canonical:'print(3)',fragments:['print(3)'],input:''}
+ const unsupported=()=>({kind:'unsupported',output:''})
+ let called=0
+ const mismatch=await executeArrangedBattleCode({...req,fragments:['print(4)']},()=>{called++;return unsupported()})
+ assert.equal(mismatch.kind,'error');assert.equal(called,0)
+ const online=await executeArrangedBattleCode(req,unsupported,async(_url,options)=>{
+  const payload=JSON.parse(options.body);assert.equal(payload.source_code,req.canonical);assert.equal(payload.enable_network,false);assert.equal(payload.stdin,'')
+  return {ok:true,json:async()=>({status:{description:'Accepted'},stdout:'3\n'})}
+ })
+ assert.equal(online.kind,'success');assert.equal(online.output,'3\n')
+ const error=await executeArrangedBattleCode(req,unsupported,async()=>({ok:true,json:async()=>({status:{description:'Compilation Error'},compile_output:'syntax error'})}))
+ assert.equal(error.kind,'error');assert.match(error.output,/syntax error/)
+ const offline=await executeArrangedBattleCode(req,unsupported,async()=>{throw Error('offline')})
+ assert.equal(offline.kind,'unavailable');assert.doesNotMatch(offline.output,/^3$/)
 })
