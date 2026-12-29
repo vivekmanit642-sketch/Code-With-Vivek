@@ -1,4 +1,4 @@
-import { courseIndex, activityProgress, activities, problemMarkup, positionWorkspace } from './course-index'
+import { renderIndexTree, problemMarkup, positionWorkspace } from './course-index'
 import { krCatalog } from './kr-content'
 import { ppsSpecs } from './pps-content'
 import { ppsLanguageSource } from './pps-languages'
@@ -814,18 +814,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderHome() {
-    const groups=courseIndex()
-    const index=groups.map((course,c)=>{
-      const lang=course.languages.includes(state.indexLanguage)?state.indexLanguage:course.languages[0]
-      const topics=course.topics.map((topic,t)=>{
-        const statuses=topic.items.map(item=>activityProgress(item.chapter,item.index,lang).length)
-        const count=statuses.filter(n=>n===activities.length).length
-        const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+(statuses[i]===activities.length?'index-complete':statuses[i]?'index-started':'')+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+escapeHtml(item.title)+'</span><small aria-label="'+statuses[i]+' of '+activities.length+' activities complete">'+(statuses[i]===activities.length?'✓':statuses[i]+'/'+activities.length)+'</small></button>').join('')
-        return {count,total:topic.items.length,html:'<details class="index-topic '+(count===topic.items.length?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+escapeHtml(topic.title)+'</span><small>'+count+'/'+topic.items.length+'</small></summary><div class="index-practicals">'+rows+'</div></details>'}
-      })
-      const count=topics.reduce((sum,t)=>sum+t.count,0),total=topics.reduce((sum,t)=>sum+t.total,0)
-      return '<details class="index-course '+(count===total?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+escapeHtml(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span><small>'+count+'/'+total+'</small></summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
-    }).join('')
+    const index=renderIndexTree(state.indexLanguage)
     return '<section class="course-home"><div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><small>✓ Complete · 1–5 In progress · 0 Not started</small></div><div class="course-index">'+index+'</div></section>'
   }
 
@@ -837,7 +826,6 @@ const flowchartData: FlowchartDefinition[] = [
     if(chapter===1){state.experiment=index+1;state.language=lang}
     state.labSelection={index,lang}
     state.mobileNavOpen=false
-    state.workspaceFocus=false
     render()
     positionWorkspace()
   }
@@ -1460,12 +1448,12 @@ const flowchartData: FlowchartDefinition[] = [
       ${renderNav()}
       ${renderDrawer()}
       <div class="workspace-main" id="workspaceMain">
-      ${state.nav === 'games' ? renderSelects() : state.nav==='dsa'?renderDsaSelects():''}
       ${state.nav === 'awards' || state.nav === 'profile' ? renderStats() : ''}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
       </div>
     </main>
+    <dialog id="courseChooser" class="course-chooser" aria-labelledby="courseChooserTitle"><div class="chooser-header"><h2 id="courseChooserTitle">Choose a practical</h2><button type="button" id="closeCourseChooser" autofocus aria-label="Close course index">×</button></div><div class="chooser-scroll" tabindex="0"><div class="course-index"></div></div></dialog>
     ${renderMobilePicker()}
     ${state.offline ? '<div class="offline-indicator">Offline mode</div>' : ''}`
     document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
@@ -1509,7 +1497,24 @@ const flowchartData: FlowchartDefinition[] = [
     document.querySelector('.drawer-backdrop')?.addEventListener('click',closeDrawer)
     document.querySelector<HTMLElement>('.professional-shell')?.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mobileNavOpen)closeDrawer()})
     document.querySelector('[data-index-labs]')?.addEventListener('click',()=>{state.nav='home';state.mobileNavOpen=false;render();window.scrollTo(0,0);document.querySelectorAll<HTMLDetailsElement>('.index-course')[2]?.setAttribute('open','')})
-    document.querySelectorAll<HTMLElement>('[data-course-practical]').forEach(el=>el.addEventListener('click',()=>{const [chapter,index,lang]=el.dataset.coursePractical!.split(':');openPractical(Number(chapter),Number(index),lang as Language)}))
+    const chooser=document.querySelector<HTMLDialogElement>('#courseChooser')!
+    const chooserScroll=chooser.querySelector<HTMLElement>('.chooser-scroll')!
+    const choose=(el:HTMLElement)=>{const [chapter,index,lang]=el.dataset.coursePractical!.split(':');if(chooser.open)chooser.close();openPractical(Number(chapter),Number(index),lang as Language)}
+    document.querySelector('#workspaceMain')?.addEventListener('click',event=>{
+      const target=(event.target as Element).closest<HTMLElement>('[data-course-picker],[data-course-practical]')
+      if(!target)return
+      if(target.dataset.coursePractical){choose(target);return}
+      const lang=target.dataset.coursePicker as Language
+      chooser.querySelector('.course-index')!.innerHTML=renderIndexTree(lang)
+      chooser.showModal()
+      chooserScroll.scrollTop=0
+      requestAnimationFrame(()=>{chooserScroll.scrollTop=0})
+    })
+    chooser.addEventListener('click',event=>{
+      const target=(event.target as Element).closest<HTMLElement>('[data-course-practical]')
+      if(target)choose(target)
+      else if(event.target===chooser|| (event.target as Element).closest('#closeCourseChooser'))chooser.close()
+    })
     document.querySelector('#indexLanguage')?.addEventListener('change',e=>{const opened=Array.from(document.querySelectorAll<HTMLDetailsElement>('.course-index details')).map(el=>el.open);state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render();document.querySelectorAll<HTMLDetailsElement>('.course-index details').forEach((el,i)=>el.open=opened[i])})
     document.querySelector('#navMore')?.addEventListener('click',()=>{state.mobileNavOpen=!state.mobileNavOpen;syncChrome()})
     document.querySelector('#workspaceFocus')?.addEventListener('click',()=>{state.workspaceFocus=!state.workspaceFocus;state.mobileNavOpen=false;syncChrome()})
