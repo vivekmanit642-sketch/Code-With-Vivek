@@ -100,7 +100,15 @@ export function mountLearn(root,config) {
       el.closest('.learn-token').classList.toggle('active',selected)
       const hint=el.closest('.learn-token').querySelector('.learn-answer')
       hint.hidden=!(selected&&p.hints[el.dataset.learnToken]&&p.values[el.dataset.learnToken]!==targets().find(t=>t.id===el.dataset.learnToken)?.text)
-      if(selected&&focus) el.focus({preventScroll:true})
+      if(selected&&focus) {
+        el.focus({preventScroll:true})
+        const scroller=el.closest('.learn-fill-code')
+        if(scroller){
+          const field=el.getBoundingClientRect(), viewport=scroller.getBoundingClientRect()
+          if(field.left<viewport.left)scroller.scrollLeft+=field.left-viewport.left-4
+          else if(field.right>viewport.right)scroller.scrollLeft+=field.right-viewport.right+4
+        }
+      }
     })
     const hint=root.querySelector('[data-learn-action="hint"]')
     if(hint) hint.disabled=!!p.hints[id]||p.values[id]===targets().find(t=>t.id===id)?.text
@@ -109,11 +117,11 @@ export function mountLearn(root,config) {
     const p=current(), mask=hidden(), all=targets()
     if(!remaining().some(t=>t.id===p.active))p.active=remaining()[0]?.id||''
     const count=all.filter(t=>p.solved[t.id]).length
-    return lines.map((line,i)=>'<div class="learn-fill-line"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
+    return '<div class="learn-fill-code" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
       if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
       const val=p.values[t.id]||''
       return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(val)+'" '+(val===t.text?'readonly':'')+'><span class="learn-feedback" aria-live="polite">'+characters(val,t.text).map(x=>'<span class="'+(x.correct?'learn-correct':'learn-wrong')+'">'+esc(x.char)+'</span>').join('')+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
-    }).join('')+'</div></div>').join('')+
+    }).join('')+'</div></div>').join('')+'</div>'+
     '<span class="learn-sr" aria-live="polite">'+count+' of '+all.length+' completed</span>'
   }
   function render() {
