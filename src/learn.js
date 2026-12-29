@@ -1,5 +1,5 @@
 import './learn.css'
-import { tokenize, blanks, characters, reconstruct, nextPending } from './learn-model.js'
+import { tokenize, blanks, characters, reconstruct, nextPending, completedRows } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
 
 const sessions = new Map()
@@ -117,7 +117,8 @@ export function mountLearn(root,config) {
     const p=current(), mask=hidden(), all=targets()
     if(!remaining().some(t=>t.id===p.active))p.active=remaining()[0]?.id||''
     const count=all.filter(t=>p.solved[t.id]).length
-    return '<div class="learn-fill-code" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
+    const complete=completedRows(lines,mask,p.solved)
+    return '<div class="learn-fill-code'+(count===all.length?' completed':'')+'" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line'+(complete[i]?' line-complete':'')+'" data-fill-row="'+i+'"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
       if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
       const val=p.values[t.id]||''
       return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(val)+'" '+(val===t.text?'readonly':'')+'><span class="learn-feedback" aria-live="polite">'+characters(val,t.text).map(x=>'<span class="'+(x.correct?'learn-correct':'learn-wrong')+'">'+esc(x.char)+'</span>').join('')+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
@@ -147,6 +148,11 @@ export function mountLearn(root,config) {
     (session.mode==='fill'?'<nav class="learn-levels" aria-label="Difficulty">'+[1,2,3].map(i=>'<button type="button" data-learn-level="'+i+'" aria-pressed="'+(session.level===i)+'" class="'+(session.level===i?'selected':'')+'">Level '+i+'</button>').join('')+'</nav>':'')+
     '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div><h3>Solution</h3>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+paper+'</article>'+panel
   }
+  function syncCompletedLines(p,level) {
+    const complete=completedRows(lines,masks[level],p.solved)
+    root.querySelectorAll('[data-fill-row]').forEach(el=>el.classList.toggle('line-complete',complete[Number(el.dataset.fillRow)]))
+    root.querySelector('.learn-fill-code')?.classList.toggle('completed',tokenLists[level].every(t=>p.solved[t.id]))
+  }
   function finishLater(p,t,level) {
     const generation=p.generation
     setTimeout(()=>{
@@ -162,6 +168,7 @@ export function mountLearn(root,config) {
         if(input){const replacement=document.createElement('code');replacement.className='learn-correct';replacement.textContent=t.text;input.closest('.learn-token').replaceWith(replacement)}
         const count=targets().filter(x=>p.solved[x.id]).length,total=targets().length
         const panel=root.querySelector('.learn-panel');if(panel){panel.querySelector('.learn-panel-head span').textContent=count+' / '+total;const bar=panel.querySelector('.learn-progress');bar.setAttribute('aria-valuenow',String(count));bar.firstElementChild.style.width=100*count/total+'%';panel.querySelector('[data-learn-action="fill-run"]').disabled=count!==total||p.running;panel.querySelector('[data-learn-action="next-box"]').disabled=count===total;panel.querySelector('[data-learn-action="hint"]').disabled=count===total||!p.active||!!p.hints[p.active]}
+        syncCompletedLines(p,level)
         if(activeWas&&p.active)select(p.active,focused&&focusWas)
       }
     },1000)

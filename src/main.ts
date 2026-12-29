@@ -6,6 +6,7 @@ import { dsaChapterNames,dsaBattleEntries,puDsaLabNames } from './dsa-content'
 import { programmingChapterNames,programmingCatalog } from './programming-chapters'
 import './style.css'
 import { renderOopLab, bindOopLab } from './oop-lab'
+import './professional.css'
 import { runLocalProgram } from './local-runner'
 import { applyModification, modificationsFor, stepConcept } from './learning-assist'
 import { codeBlocksFor, createCanonicalProgram, experimentCatalog, type ProgramLanguage } from './programs'
@@ -302,6 +303,9 @@ const flowchartData: FlowchartDefinition[] = [
     view: 'website' as 'website' | 'mobile',
     nav: 'games',
     mobilePickerOpen: false,
+    sidebarCollapsed: false,
+    mobileNavOpen: false,
+    workspaceFocus: false,
     attempts: {} as Record<string, any>,
     battle: {
       active: false,
@@ -418,7 +422,9 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHeader() {
     return `<header class="topbar professional-topbar">
+      <button type="button" class="chrome-button sidebar-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-controls="mainNav" title="Toggle navigation"><span aria-hidden="true">☰</span></button>
       ${logo()}
+      <button type="button" class="chrome-button focus-toggle" id="workspaceFocus" aria-label="Full screen workspace" aria-pressed="${state.workspaceFocus}" title="Full screen workspace"><span aria-hidden="true">${state.workspaceFocus?'⤢':'⛶'}</span><span class="focus-label">${state.workspaceFocus?'Exit focus':'Focus'}</span></button>
       <div class="preview-toggle" aria-label="Display mode"><button class="${state.view === 'website' ? 'active' : ''}" data-view="website" aria-pressed="${state.view === 'website'}" aria-label="Website View" title="Website View"><span aria-hidden="true">▣</span> Web</button><button class="${state.view === 'mobile' ? 'active' : ''}" data-view="mobile" aria-pressed="${state.view === 'mobile'}" aria-label="Mobile App View" title="Mobile App View"><span aria-hidden="true">▯</span> App</button></div>
       ${renderThemeSelect()}
     </header>`
@@ -438,7 +444,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderSelects() {
     return `<div class="control-row compact-lesson-selects oop-chapter-select">
-      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><optgroup label="Programming Chapters"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option>${programmingChapterNames.map((name,i)=>`<option value="${i+4}" ${state.chapter===i+4?'selected':''}>${String(i+2).padStart(2,'0')} · ${name}</option>`).join('')}</optgroup><optgroup label="Practical Labs"><option value="2" ${state.chapter === 2 ? 'selected' : ''}>OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>Basic Code Practical Lab</option><option value="33" ${state.chapter===33?'selected':''}>K&amp;R C Programming Lab</option><option value="34" ${state.chapter>=34&&state.chapter<=46?'selected':''}>Parul University DSA Practical Lab</option></optgroup></select></label>
+      <label><span class="sr-only">Chapter</span><select id="chapterSelect" aria-label="Chapter"><optgroup label="Programming Chapters"><option value="1" ${state.chapter === 1 ? 'selected' : ''}>01 · Programming Basics</option>${programmingChapterNames.map((name,i)=>`<option value="${i+4}" ${state.chapter===i+4?'selected':''}>${String(i+2).padStart(2,'0')} · ${name}</option>`).join('')}</optgroup><optgroup label="Practical Labs"><option value="2" ${state.chapter === 2 ? 'selected' : ''}>OOP Practical Lab</option><option value="3" ${state.chapter === 3 ? 'selected' : ''}>Basic Code Practical Lab</option><option value="33" ${state.chapter===33?'selected':''}>Dennis Ritchie Programming Lab</option><option value="34" ${state.chapter>=34&&state.chapter<=46?'selected':''}>Parul University DSA Practical Lab</option></optgroup></select></label>
       ${state.chapter>=34&&state.chapter<=46?`<label><span class="sr-only">Parul University DSA Lab</span><select id="puLabSelect" aria-label="Parul University DSA Lab">${puDsaLabNames.map((name,i)=>`<option value="${i+34}" ${state.chapter===i+34?'selected':''}>Lab ${String(i+1).padStart(2,'0')} · ${escapeHtml(name)}</option>`).join('')}</select></label>`:''}
     </div>`
   }
@@ -484,8 +490,38 @@ const flowchartData: FlowchartDefinition[] = [
     </div>`
   }
 
+  function navIcon(id:string) {
+    const paths:Record<string,string> = {
+      home:'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
+      games:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+      dsa:'<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5v4m7-4h7v4"/>',
+      battle:'<path d="m3 3 7 2 11 14-2 2L5 10 3 3Zm18 0-7 2-4 5m-2 4-5 5 2 2 5-4"/>',
+      awards:'<path d="M8 3h8v6a4 4 0 0 1-8 0zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v5m-5 3h10"/>',
+      profile:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
+    }
+    return '<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[id]+'</svg>'
+  }
   function renderNav() {
-    return `<nav class="nav">${[['home','Home'],['games','Programming'],['dsa','DSA'],['battle','Battle'],['awards','Awards'],['profile','Profile']].map(([id,label]) => `<button class="${state.nav === id ? 'active' : ''}" data-nav="${id}">${label}</button>`).join('')}</nav>`
+    const items = [['home','Home','Home'],['games','Programming','Code'],['dsa','DSA','DSA'],['battle','Battle','Battle'],['awards','Awards','Awards'],['profile','Profile','Profile']]
+    return `<nav id="mainNav" class="nav professional-nav" aria-label="Main navigation">${items.map(([id,label,short]) => `<button type="button" class="${state.nav === id ? 'active' : ''}" data-nav="${id}" aria-label="${label}" title="${label}" ${state.nav===id?'aria-current="page"':''}>${navIcon(id)}<span class="nav-label">${label}</span><span class="nav-short">${short}</span></button>`).join('')}<button type="button" class="nav-more ${['awards','profile'].includes(state.nav)?'active':''}" id="navMore" aria-label="More navigation" aria-expanded="${state.mobileNavOpen}"><span class="nav-more-icon" aria-hidden="true">⋯</span><span>More</span></button></nav>`
+  }
+
+  function syncChrome() {
+    const shell = document.querySelector<HTMLElement>('.professional-shell')
+    if(!shell)return
+    shell.classList.toggle('sidebar-collapsed',state.sidebarCollapsed)
+    shell.classList.toggle('mobile-nav-open',state.mobileNavOpen)
+    shell.classList.toggle('workspace-focus',state.workspaceFocus)
+    const mobile=window.matchMedia('(max-width: 760px)').matches||state.view==='mobile'
+    document.querySelector('#sidebarToggle')?.setAttribute('aria-expanded',String(mobile?state.mobileNavOpen:!state.sidebarCollapsed))
+    document.querySelector('#navMore')?.setAttribute('aria-expanded',String(state.mobileNavOpen))
+    const focus=document.querySelector<HTMLButtonElement>('#workspaceFocus')
+    if(focus){
+      focus.setAttribute('aria-pressed',String(state.workspaceFocus))
+      focus.setAttribute('aria-label',state.workspaceFocus?'Exit full screen workspace':'Full screen workspace')
+      focus.querySelector('.focus-label')!.textContent=state.workspaceFocus?'Exit focus':'Focus'
+      focus.querySelector('span[aria-hidden]')!.textContent=state.workspaceFocus?'⤢':'⛶'
+    }
   }
 
   function stopBattleTimers() {
@@ -680,7 +716,7 @@ const flowchartData: FlowchartDefinition[] = [
     if (!state.battle.active) {
       return `<section class="page-card battle-page">
         <div class="battle-hero"><span class="eyebrow">CONTINUOUS CHALLENGE</span><h1>Code Battle</h1>
-        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['all','programming','dsa','kr','pps','oop'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${({all:'All Topics',programming:'Programming (150)',dsa:'DSA',kr:'K&R C',pps:'Basic Lab',oop:'OOP Lab'})[topic]}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><small>Random changes the language each round. Programming draws from all 15 chapters without repeating a program until all 150 are played.</small><div class="battle-language-options">${ (state.battle.topic==='kr'?['C'] as const:state.battle.topic==='oop'?['C++','Python','Java','Random'] as const:['C','C++','Python','Java','Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
+        <div class="battle-language-select"><strong>Choose topic</strong><div class="battle-language-options">${(['all','programming','dsa','kr','pps','oop'] as const).map(topic=>`<button class="battle-language-option ${state.battle.topic===topic?'selected':''}" data-battle-topic="${topic}">${({all:'All Topics',programming:'Programming (150)',dsa:'DSA',kr:'Dennis Ritchie',pps:'Basic Lab',oop:'OOP Lab'})[topic]}</button>`).join('')}</div></div><div class="battle-language-select"><strong>Choose language</strong><small>Random changes the language each round. Programming draws from all 15 chapters without repeating a program until all 150 are played.</small><div class="battle-language-options">${ (state.battle.topic==='kr'?['C'] as const:state.battle.topic==='oop'?['C++','Python','Java','Random'] as const:['C','C++','Python','Java','Random'] as const).map(lang => `<button class="battle-language-option ${state.battle.languageChoice === lang ? 'selected' : ''}" data-battle-language="${lang}" aria-pressed="${state.battle.languageChoice === lang}">${lang}</button>`).join('')}</div></div>
         <div class="battle-mode-grid">
           <button class="battle-mode-card selected" id="startBattleBtn"><span class="battle-mode-icon">🎮</span><strong>Play with 2 Players</strong><small>Take turns on this device</small></button>
           <button class="battle-mode-card" disabled><span class="battle-mode-icon">🌐</span><strong>Play Online</strong><small>Coming soon</small></button>
@@ -713,13 +749,15 @@ const flowchartData: FlowchartDefinition[] = [
     const activeTwo = !state.battle.stepComplete && state.battle.battleTurn === 'player2'
     const turnLabel = state.battle.stepComplete ? (state.battle.timedOut ? 'Time is up' : 'Step complete')
       : `Player ${activeOne ? '1' : '2'}'s turn`
-    const sharedSlots = state.battle.sharedMoves.map((move, i) => {
+    const sharedSlots = base.map((_, i) => {
+      const move=state.battle.sharedMoves[i]
+      if(!move)return `<div class="battle-shared-slot pending-slot" aria-label="Empty block ${i+1}"><span class="battle-slot-number">${i+1}</span><span>—</span></div>`
       const content = state.game === 'code' ? `<pre>${highlightSource(move.text)}</pre>` : `<strong>${escapeHtml(move.text)}</strong>`
       return `<div class="battle-shared-slot filled ${move.owner === 'P1' ? 'p1-block' : 'p2-block'} ${i === state.battle.sharedMoves.length - 1 && state.battle.feedbackType === 'correct' ? 'new-block' : ''}"><span class="battle-slot-number">${i + 1}</span>${content}<b class="${move.owner === 'P1' ? 'owner-player-one' : 'owner-player-two'}">${move.owner}</b></div>`
     }).join('')
     const progress = base.length ? state.battle.sharedMoves.length / base.length * 100 : 0
 
-    return `<section class="page-card battle-page battle-live">
+    return `<section class="page-card battle-page battle-live" data-battle-stage="${state.battle.dsaRound}:${state.battle.stage}" data-placed="${state.battle.sharedMoves.length}">
       <div class="battle-heading"><div><span class="eyebrow">ROUND ${state.battle.round} · ${state.battle.stage + 1}/3</span><h1>${exp.title}</h1></div><div class="battle-heading-right"><span class="battle-language-badge">${state.language}</span><span class="battle-game-type">${gameLabel}</span><span class="battle-timer ${state.battle.seconds <= 10 ? 'danger' : ''}" id="battleTimer">⏱ ${state.battle.seconds}s</span></div></div>
       <div class="battle-scoreboard" aria-label="Scoreboard">
         <div class="battle-score-card p1 ${activeOne ? 'active-turn' : ''}"><span class="battle-participant"><span class="battle-avatar player-avatar">P1</span><span>Player 1</span></span><strong class="battle-score-value" aria-label="Player 1 score">${state.battle.playerScore}</strong><small>${activeOne ? 'Your turn' : state.battle.stepComplete ? playerOneMoves + ' correct' : 'Waiting'}</small></div>
@@ -727,16 +765,18 @@ const flowchartData: FlowchartDefinition[] = [
       </div>
       <div class="battle-turn-row ${activeOne ? 'p1-turn' : activeTwo ? 'p2-turn' : ''}"><strong>${turnLabel}</strong>${!state.battle.stepComplete ? `<span class="battle-response" id="battleResponseTimer" data-bonus="${battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)}">⚡ ${((performance.now() - state.battle.turnStartedAt) / 1000).toFixed(1)}s · +${10 + battleSpeedBonus((performance.now() - state.battle.turnStartedAt) / 1000)} possible</span>` : ''}<span>${state.battle.sharedMoves.length}/${base.length} blocks</span></div>
       <div class="battle-stage-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${state.battle.sharedMoves.length}" aria-valuemax="${base.length}" aria-valuemin="0"><span style="width:${progress}%"></span></div>
-      ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<div class="battle-shared-list" aria-label="Placed blocks">${sharedSlots || '<div class="empty-note battle-start-note">Correct blocks appear here.</div>'}</div>`}
+      <div class="battle-workspace ${state.battle.stepComplete?'step-finished':''}">
+        ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
+        ${state.game === 'flowchart' ? renderBattleFlowchart(exp) : `<section class="battle-arranged" aria-label="Arrange blocks"><h2>${state.game==='code'?'Arrange Code':'Arrange Algorithm'}</h2><div class="battle-shared-list" data-battle-scroll="arranged" tabindex="0" aria-label="Placed blocks">${sharedSlots}</div></section>`}
+      </div>
       ${state.battle.feedback ? `<div class="battle-move-feedback ${state.battle.feedbackType}" role="status">${escapeHtml(state.battle.feedback)}</div>` : ''}
-      ${!state.battle.stepComplete ? renderBattleAvailableBlocks(attempt) : ''}
       ${state.battle.stepComplete ? `<div class="battle-congratulations"><span class="battle-trophy" aria-hidden="true">${state.battle.stepWinner === 'Draw' ? '🤝' : '🏆'}</span><h2>${state.battle.timedOut ? 'Time is up' : 'Step complete!'}</h2><p>${state.battle.stepWinner === 'Draw' ? 'Draw' : state.battle.stepWinner + ' wins this step'}</p><div class="battle-finish-actions"><button class="primary" id="nextBattleStepBtn">${state.battle.stage === 2 ? 'Next Round →' : 'Next Step →'}</button>${state.battle.stage === 2 ? '<button class="secondary" id="finishBattleBtn">Finish Battle</button>' : ''}</div></div>` : ''}
       <div class="battle-round-status"><span>Correct +10–15 by speed · Wrong −5 · 3 correct +5 combo</span><button class="secondary" id="exitBattleBtn">Exit Battle</button></div>
     </section>`
   }
 
   function renderHome() {
-    return `<section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Parul University DSA Practical Lab</h2><p>13 Labs · 49 Experiments · 03010503PC02</p></div><button class="primary" data-open-chapter="34">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>K&amp;R C Programming Lab</h2><p>8 Chapters · 97 Exercises · C</p></div><button class="primary" data-open-chapter="33">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div><button class="primary" data-action="continue">Continue Learning</button></div>
+    return `<section class="home-intro"><div class="home-welcome"><h1>Welcome to Code With Vivek</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="home-shortcuts">${[['games','Programming','C, C++, Java, Python'],['dsa','DSA','Data Structures & Algorithms'],['battle','Battle','Coding challenges'],['awards','Awards','Your achievements']].map(([id,label,desc])=>`<button type="button" data-nav="${id}" class="home-shortcut">${navIcon(id)}<strong>${label}</strong><small>${desc}</small></button>`).join('')}</div></section><div class="home-labs"><section class="page-card"><div class="section-heading"><div><h2>Data Structures &amp; Algorithms</h2><p>15 Chapters · 150 Experiments · Visual Simulation</p></div><button class="primary" id="openDsaLab">Open DSA</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Parul University DSA Practical Lab</h2><p>13 Labs · 49 Experiments · 03010503PC02</p></div><button class="primary" data-open-chapter="34">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Dennis Ritchie Programming Lab</h2><p>8 Chapters · 97 Exercises · C</p></div><button class="primary" data-open-chapter="33">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>Basic Code Practical Lab</h2><p>7 Practical Sets · 43 Practicals · C, C++, Java, Python</p></div><button class="primary" id="openPpsLab">Open Lab</button></div></section><section class="page-card"><div class="section-heading"><div><h2>OOP Practical Lab</h2><p>10 Labs · 24 Challenges · Java, C++, Python</p></div><button class="primary" id="openOopLab">Open Lab</button></div></section></div><section class="page-card"><div class="section-heading"><div><span class="eyebrow">CHAPTER 01</span><h2>Programming Basics</h2></div></div>
       <div class="experiment-grid">${experiments.map(exp => {
         const completed = experimentComplete(exp.no)
         return `<button class="experiment-card ${completed ? 'completed' : ''} ${exp.no === state.experiment ? 'selected' : ''}" data-exp="${exp.no}">
@@ -904,7 +944,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderBattleFlowchart(exp: Experiment) {
     const moves = state.battle.sharedMoves
-    if (!moves.length) return ''
+    if (!moves.length) return '<section class="battle-flowchart diagram-growing" aria-label="Battle flowchart"><div class="battle-flowchart-heading"><strong>Build Flowchart</strong><span>0/'+currentFlowchart(exp).nodes.length+'</span></div><div class="battle-flowchart-scroll" data-battle-scroll="flow" tabindex="0" aria-label="Flowchart canvas"><p class="battle-empty">Select the first flowchart block.</p></div></section>'
     const full = currentFlowchart(exp)
     // Only correct placements are drawn; edges appear when both of their nodes exist.
     const nodes = full.nodes.slice(0, moves.length)
@@ -922,8 +962,8 @@ const flowchartData: FlowchartDefinition[] = [
     const description = nodes.map((node, i) => `${node.label} (${moves[i].owner})`).join(' → ')
     return `<section class="battle-flowchart ${complete ? 'diagram-complete' : 'diagram-growing'}" aria-label="Battle flowchart">
       <div class="battle-flowchart-heading"><strong>${complete ? 'Complete Flowchart' : 'Build Flowchart'}</strong><span>${nodes.length}/${full.nodes.length}</span></div>
-      <div class="battle-flowchart-scroll">
-        <svg class="battle-flowchart-diagram" viewBox="0 0 ${diagram.width + 8} ${diagram.height}" role="img" aria-label="${complete ? 'Complete flowchart' : 'Flowchart in progress'}"><desc>${escapeHtml(description)}</desc>
+      <div class="battle-flowchart-scroll" data-battle-scroll="flow" tabindex="0" aria-label="Scrollable flowchart">
+        <svg class="battle-flowchart-diagram" style="--battle-diagram-width:${diagram.width+40}px" viewBox="0 0 ${diagram.width + 40} ${diagram.height}" role="img" aria-label="${complete ? 'Complete flowchart' : 'Flowchart in progress'}"><desc>${escapeHtml(description)}</desc>
           <defs><marker id="flowchart-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 z" /></marker></defs>
           ${diagram.svg}${ownerTags}
         </svg>
@@ -949,11 +989,11 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderBattleAvailableBlocks(attempt: any) {
     const disabled = attempt.complete || state.battle.stepComplete
-    return `<div class="battle-block-picker"><span class="eyebrow">AVAILABLE BLOCKS</span><div class="battle-block-list">${attempt.available.map((item: any) => {
+    return `<section class="battle-block-picker" aria-label="Available blocks"><h2>Available Blocks</h2><div class="battle-block-list" data-battle-scroll="available" tabindex="0" aria-label="Scrollable available blocks">${attempt.available.map((item: any) => {
       const label = state.game === 'flowchart' ? item.node?.label : item.text
       const incorrect = attempt.lastIncorrectId === item.id
       return `<button type="button" class="battle-block ${state.game === 'flowchart' ? 'battle-flow-choice shape-' + item.node.type : ''} ${incorrect ? 'incorrect' : ''}" data-block="${item.id}" ${disabled ? 'disabled' : ''}>${state.game === 'code' ? `<span class="battle-card-language">${state.language}</span><pre>${highlightSource(label)}</pre>` : `<span>${escapeHtml(label)}</span>`}</button>`
-    }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></div>`
+    }).join('') || '<div class="empty-note">No blocks remaining</div>'}</div></section>`
   }
 
   function renderArrange(attempt: any, exp: Experiment) {
@@ -1340,6 +1380,10 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function render() {
+    const previousBattle=document.querySelector<HTMLElement>('.battle-live')
+    const previousStage=previousBattle?.dataset.battleStage
+    const previousPlaced=Number(previousBattle?.dataset.placed||0)
+    const previousScroll=Array.from(previousBattle?.querySelectorAll<HTMLElement>('[data-battle-scroll]')||[]).map(el=>({id:el.dataset.battleScroll,top:el.scrollTop,left:el.scrollLeft,bottom:el.scrollHeight-el.clientHeight-el.scrollTop<28}))
     const exp = currentExperiment()
     let page = ''
     if (state.nav === 'home') page = renderHome()
@@ -1349,20 +1393,30 @@ const flowchartData: FlowchartDefinition[] = [
     else if(state.nav==='dsa') page=renderOopLab(state.dsaChapter,undefined,(chapter)=>{state.dsaChapter=chapter;render()})
     else if(state.chapter>=34&&state.chapter<=46) page=renderOopLab(state.chapter,undefined,(chapter)=>{state.chapter=chapter;render()})
     else page = renderOopLab(state.chapter, {index:state.experiment-1,lang:state.language,steps:experiments.map(e=>e.algorithm),onSelect:(index,lang)=>{state.experiment=index+1;state.language=lang},onComplete:(mode)=>{if(mode==='Learn')return;state.game=mode.toLowerCase() as GameId;completeGame()}})
-    document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}">
+    document.querySelector<HTMLDivElement>('#app')!.innerHTML = `<main class="app-shell professional-shell ${state.view === 'mobile' ? 'mobile-preview' : ''}" data-section="${state.nav}">
       ${renderHeader()}
       ${renderNav()}
+      <div class="workspace-main" id="workspaceMain">
       ${state.nav === 'games' ? renderSelects() : state.nav==='dsa'?renderDsaSelects():''}
       ${state.nav === 'awards' || state.nav === 'profile' ? renderStats() : ''}
       ${page}
       <footer>Designed by Dr. Vivek Tiwari</footer>
+      </div>
     </main>
     ${renderMobilePicker()}
     ${state.offline ? '<div class="offline-indicator">Offline mode</div>' : ''}`
     document.documentElement.dataset.theme = state.colorTheme.toLowerCase().replace(/\s+/g, '-')
     document.querySelector<HTMLElement>('.app-shell')!.dataset.layout = state.layoutDensity.toLowerCase()
+    syncChrome()
     bindEvents()
     if (state.nav === 'games'||state.nav==='dsa') bindOopLab()
+    const battle=document.querySelector<HTMLElement>('.battle-live')
+    if(battle && previousStage===battle.dataset.battleStage){
+      for(const saved of previousScroll){
+        const el=battle.querySelector<HTMLElement>('[data-battle-scroll="'+saved.id+'"]')
+        if(el){el.scrollLeft=saved.left;el.scrollTop=saved.id!=='available'&&saved.bottom&&Number(battle.dataset.placed)>previousPlaced?el.scrollHeight:saved.top}
+      }
+    }
   }
 
   function completeGame() {
@@ -1380,6 +1434,15 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function bindEvents() {
+    document.querySelector('#sidebarToggle')?.addEventListener('click',()=>{
+      const mobile=window.matchMedia('(max-width: 760px)').matches||state.view==='mobile'
+      if(state.workspaceFocus)state.workspaceFocus=false
+      else if(mobile)state.mobileNavOpen=!state.mobileNavOpen
+      else state.sidebarCollapsed=!state.sidebarCollapsed
+      syncChrome()
+    })
+    document.querySelector('#navMore')?.addEventListener('click',()=>{state.mobileNavOpen=!state.mobileNavOpen;syncChrome()})
+    document.querySelector('#workspaceFocus')?.addEventListener('click',()=>{state.workspaceFocus=!state.workspaceFocus;state.mobileNavOpen=false;syncChrome()})
     document.querySelector('#puLabSelect')?.addEventListener('change',e=>{state.chapter=Number((e.target as HTMLSelectElement).value);render()})
     document.querySelector('#dsaChapterSelect')?.addEventListener('change',e=>{state.dsaChapter=Number((e.target as HTMLSelectElement).value);render()})
     document.querySelectorAll<HTMLElement>('[data-battle-topic]').forEach(el=>el.addEventListener('click',()=>{state.battle.topic=el.dataset.battleTopic as BattleTopic;if(state.battle.topic==='kr')state.battle.languageChoice='C';if(state.battle.topic==='oop'&&state.battle.languageChoice==='C')state.battle.languageChoice='Java';render()}))
@@ -1467,7 +1530,10 @@ const flowchartData: FlowchartDefinition[] = [
       const nextNav = (el as HTMLElement).dataset.nav!
       if (nextNav !== 'battle' && state.battle.active) { stopBattleTimers(); state.battle.active = false; state.battle.timerRunning = false }
       state.nav = nextNav
+      state.mobileNavOpen=false
+      state.workspaceFocus=false
       render()
+      window.scrollTo({top:0,behavior:'auto'})
     }))
     document.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => {
       state.chapter = 1
@@ -1752,8 +1818,6 @@ const flowchartData: FlowchartDefinition[] = [
       }
     })
     requestAnimationFrame(() => {
-      const growingDiagram = document.querySelector<HTMLElement>('.battle-flowchart.diagram-growing .battle-flowchart-scroll')
-      if (growingDiagram) growingDiagram.scrollTop = growingDiagram.scrollHeight
       document.querySelector('[data-intro-code].selected')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     })
     document.querySelector('#prevExp')?.addEventListener('click', () => {
@@ -1778,7 +1842,7 @@ const flowchartData: FlowchartDefinition[] = [
         requestAnimationFrame(() => document.querySelector('.slide-main-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
       }
     })
-    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.chapter=1; state.nav='games'; render() })
+    document.querySelector('[data-action="continue"]')?.addEventListener('click', () => { state.nav='games'; render() })
 
     document.querySelector('#saveProfile')?.addEventListener('click', () => {
       progress.profile.name = (document.querySelector('#profileName') as HTMLInputElement).value

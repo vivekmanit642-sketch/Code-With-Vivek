@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {tokenize,blanks,characters,reconstruct,nextPending} from '../src/learn-model.js'
+import {tokenize,blanks,characters,reconstruct,nextPending,completedRows} from '../src/learn-model.js'
 import {runLocalProgram} from '../src/local-runner.ts'
 import {experimentCatalog,createCanonicalProgram} from '../src/programs.ts'
 import {oopSpecs} from '../src/oop-content.ts'
@@ -64,4 +64,19 @@ test('Whitespace, indentation, escaped strings and operators remain unchanged',(
  const source='    print("a\\n b", end="")\n\tvalue += 1\n\n# comment'
  const tokens=tokenize(source,'Python'),mask=blanks(tokens,3)
  assert.equal(reconstruct(tokens,mask,Object.fromEntries(tokens.flat().map(t=>[t.id,t.text]))),source)
+})
+
+test('Rows turn green only after every blank in that row is solved, and the whole source turns green after completion',()=>{
+ const lines=tokenize('header\n    a = b\n    c = d\n\nend','Python')
+ const targets=[lines[1][1],lines[1][5],lines[2][1]]
+ const mask=new Set(targets.map(t=>t.id))
+ const solved={}
+ assert.deepEqual(completedRows(lines,mask,solved),[false,false,false,false,false])
+ solved[targets[0].id]=true
+ assert.equal(completedRows(lines,mask,solved)[1],false)
+ solved[targets[1].id]=true
+ assert.deepEqual(completedRows(lines,mask,solved),[false,true,false,false,false])
+ solved[targets[2].id]=true
+ assert.deepEqual(completedRows(lines,mask,solved),[true,true,true,false,true])
+ assert.deepEqual(completedRows(lines,mask,{}),[false,false,false,false,false])
 })
