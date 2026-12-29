@@ -1,14 +1,14 @@
 import './learn.css'
-import { tokenize, blanks, reconstruct, completedRows, acceptToken, normalizeTokenInput } from './learn-model.js'
+import { tokenize, blanks, characters, reconstruct, completedRows, acceptToken, normalizeTokenInput } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
+import { executeArrangedBattleCode } from './battle-runner'
 
 const sessions = new Map()
-const ids = {C:103,'C++':105,Python:109,Java:91}
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const button = (action,label,disabled=false,primary=false) => '<button type="button" data-learn-action="'+action+'" class="'+(primary?'learn-primary':'')+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
 const freshPuzzle = () => ({values:{}, solved:{}, hints:{}, active:'', result:null, running:false, generation:0})
 const progress = (n,total) => '<div class="learn-progress" role="progressbar" aria-valuenow="'+n+'" aria-valuemax="'+total+'" aria-valuemin="0"><span style="width:'+(total?100*n/total:100)+'%"></span></div>'
-const terminal = result => result ? '<section class="learn-terminal" role="status"><strong>'+esc(result.label)+'</strong><pre>'+esc(result.output || '(No output)')+'</pre></section>' : ''
+const terminal = result => result ? '<section class="learn-terminal" role="status"><strong>'+esc(result.label)+'</strong><pre>'+esc(result.output || '(No output)')+'</pre>'+(result.detail?'<p class="learn-execution-detail">'+esc(result.detail)+'</p>':'')+'</section>' : ''
 const codeLine = (line,index,selected,clickable) => {
   const body='<span class="learn-number">'+(index+1)+'</span><code>'+esc(line)+'</code>'
   return clickable ? '<button type="button" class="learn-code-line '+(selected?'selected':'')+'" data-learn-line="'+index+'" aria-pressed="'+selected+'">'+body+'</button>' : '<div class="learn-code-line '+(selected?'selected':'')+'">'+body+'</div>'
@@ -54,21 +54,8 @@ function illustration(config,line,index,frames) {
 }
 
 async function execute(config, source) {
-  const local=runLocalProgram(config.language,source,config.input)
-  if(local.kind==='success') return {label:'Program output · Browser runner',output:local.output,success:true}
-  try {
-    const response=await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({language_id:ids[config.language],source_code:source,stdin:config.input,cpu_time_limit:2,wall_time_limit:5,memory_limit:128000,enable_network:false}),
-      signal:AbortSignal.timeout(20000)
-    })
-    const data=await response.json()
-    if(!response.ok) throw Error(data.message||'Compiler unavailable')
-    const ok=data.status?.description==='Accepted'
-    return {label:ok?'Program output · Online compiler':(data.status?.description||'Compiler result'),output:[data.stdout,data.stderr,data.compile_output,data.message].filter(Boolean).join('\n'),success:ok}
-  } catch {
-    return {label:'Online compiler unavailable',output:'Execution could not be completed. Please try again online.'+(config.expected?'\n\nExpected sample output (not executed):\n'+config.expected:''),success:false}
-  }
+  const result=await executeArrangedBattleCode({language:config.language,canonical:config.source.replace(/\r\n/g,'\n'),fragments:[source],input:config.input},runLocalProgram)
+  return {label:result.label,output:result.output,success:result.kind==='success'||result.kind==='verified',verified:result.kind==='verified',detail:result.detail}
 }
 
 export function mountLearn(root,config) {
@@ -116,6 +103,9 @@ export function mountLearn(root,config) {
     const hint=root.querySelector('[data-learn-action="hint"]')
     if(hint) hint.disabled=!!p.hints[id]||p.values[id]===targets().find(t=>t.id===id)?.text
   }
+  function letterFeedback(value, answer) {
+    return characters(value,answer).map(({char,correct})=>'<span class="'+(correct?'learn-correct':'learn-wrong')+'">'+esc(char)+'</span>').join('')
+  }
   function puzzleHtml() {
     const p=current(), mask=hidden(), all=targets()
     if(!remaining().some(t=>t.id===p.active))p.active=remaining()[0]?.id||''
@@ -124,7 +114,7 @@ export function mountLearn(root,config) {
     return '<div class="learn-fill-code'+(count===all.length?' completed':'')+'" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line'+(complete[i]?' line-complete':'')+'" data-fill-row="'+i+'"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
       if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
       const val=p.values[t.id]||''
-      return '<label class="learn-token '+(p.active===t.id?'active':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="next" spellcheck="false" value="'+esc(val)+'"><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
+      return '<label class="learn-token '+(p.active===t.id?'active ':'')+(val&&!t.text.startsWith(val)?'wrong':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="next" spellcheck="false" value="'+esc(val)+'"><span class="learn-feedback" aria-hidden="true">'+letterFeedback(val,t.text)+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
     }).join('')+'</div></div>').join('')+'</div>'+
     '<span class="learn-sr" aria-live="polite">'+count+' of '+all.length+' completed</span>'
   }
@@ -203,7 +193,9 @@ export function mountLearn(root,config) {
     }
     const wrong=!!input.value&&!t.text.startsWith(input.value)
     input.setAttribute('aria-invalid',String(wrong))
-    input.closest('.learn-token').classList.toggle('wrong',wrong)
+    const label=input.closest('.learn-token')
+    label.classList.toggle('wrong',wrong)
+    label.querySelector('.learn-feedback').innerHTML=letterFeedback(input.value,t.text)
     select(id)
   }
   // Android keyboards can keep an exact token in composition. Accept it immediately;
