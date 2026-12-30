@@ -1,1 +1,9 @@
-{"enabled":false,"apiKey":"","authDomain":"","projectId":"","appId":""}
+{
+  "enabled": false,
+  "apiKey": "AIzaSyApuSkTdBpCR2W8KvhZBZ9YSu-iy1hAElE",
+  "authDomain": "code-with-vivek-cffb6.firebaseapp.com",
+  "projectId": "code-with-vivek-cffb6",
+  "storageBucket": "code-with-vivek-cffb6.firebasestorage.app",
+  "messagingSenderId": "963046702960",
+  "appId": "1:963046702960:web:59b644820fe133098cd9b5"
+}
