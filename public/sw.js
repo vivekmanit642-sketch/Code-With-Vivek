@@ -1,4 +1,4 @@
-const CACHE = 'code-with-vivek-v6';
+const CACHE = 'code-with-vivek-v7';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', event => {
