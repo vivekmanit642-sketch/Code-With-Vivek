@@ -1,3 +1,4 @@
+import { getProgressItem, setProgressItem, type ProgressKey } from './account-store.ts'
 import { experimentCatalog, type ProgramLanguage } from './programs.ts'
 import { programmingCatalog, programmingChapterNames } from './programming-chapters.ts'
 import { dsaCatalog, dsaChapterNames, puDsaLabNames } from './dsa-content.ts'
@@ -9,23 +10,46 @@ export const activities = ['Algorithm','Flowchart','Code','Line by Line','Notebo
 type Activity = typeof activities[number]
 const storageKey='codeWithVivekActivityProgressV2'
 type RecordMap=Record<string, Partial<Record<Activity,true>>>
-function read():RecordMap {
- try { return JSON.parse(localStorage.getItem(storageKey)||'{}') || {} } catch { return {} }
+type ReadProgress=(key:ProgressKey)=>string|null
+function read(get:ReadProgress=getProgressItem):RecordMap {
+ try { return JSON.parse(get(storageKey)||'{}') || {} } catch { return {} }
 }
 const key=(chapter:number,index:number,lang:ProgramLanguage)=>[chapter,index,lang].join(':')
-export function activityProgress(chapter:number,index:number,lang:ProgramLanguage){
- const recorded={...read()[key(chapter,index,lang)]}
- if(chapter===1)try{
-  const older=JSON.parse(localStorage.getItem('codeWithVivekProgress')||'{}').completed?.[lang]?.[index+1]
+function legacyProgress(get:ReadProgress){try{return JSON.parse(get('codeWithVivekProgress')||'{}').completed||{}}catch{return {}}}
+function activityFromRecords(chapter:number,index:number,lang:ProgramLanguage,records:RecordMap,legacy:Record<string,any>){
+ const recorded={...records[key(chapter,index,lang)]}
+ if(chapter===1){
+  const older=legacy?.[lang]?.[index+1]
   for(const mode of activities.slice(0,3))if(older?.[mode.toLowerCase()])recorded[mode]=true
- }catch{}
+ }
  return activities.filter(mode=>recorded[mode])
+}
+export function activityProgress(chapter:number,index:number,lang:ProgramLanguage,get:ReadProgress=getProgressItem){
+ return activityFromRecords(chapter,index,lang,read(get),legacyProgress(get))
 }
 export function markActivity(chapter:number,index:number,lang:ProgramLanguage,mode:Activity){
  if(!activities.includes(mode))return
  const records=read(), id=key(chapter,index,lang)
  records[id]={...records[id],[mode]:true}
- try{localStorage.setItem(storageKey,JSON.stringify(records))}catch{}
+ try{setProgressItem(storageKey,JSON.stringify(records))}catch{}
+}
+export function markFillLevel(chapter:number,index:number,lang:ProgramLanguage,level:number){
+ if(![1,2,3].includes(level))return
+ let data:Record<string,Record<string,true>>={}
+ try{data=JSON.parse(getProgressItem('codeWithVivekFillLevelsV1')||'{}')||{}}catch{}
+ const id=key(chapter,index,lang)
+ data[id]={...data[id],[level]:true}
+ setProgressItem('codeWithVivekFillLevelsV1',JSON.stringify(data))
+}
+export function fillLevelCounts(language:ProgramLanguage,get:ReadProgress=getProgressItem){
+ const counts=[0,0,0]
+ let data:Record<string,Record<string,true>>={}
+ try{data=JSON.parse(get('codeWithVivekFillLevelsV1')||'{}')||{}}catch{}
+ for(const course of courseIndex())if(course.languages.includes(language))for(const topic of course.topics)for(const item of topic.items){
+  const levels=data[key(item.chapter,item.index,language)]
+  for(let i=1;i<=3;i++)if(levels?.[i]===true)counts[i-1]++
+ }
+ return counts
 }
 export type PracticalStatus='not-started'|'started'|'code'|'learning'
 export function practicalStatus(completed:readonly Activity[]):PracticalStatus{
@@ -36,11 +60,11 @@ export function practicalStatus(completed:readonly Activity[]):PracticalStatus{
 export const statusClass=(status:PracticalStatus)=>status==='learning'?'index-complete':status==='code'?'index-code-complete':status==='started'?'index-started':''
 export const statusLabel=(status:PracticalStatus)=>status==='learning'?'Learning completed':status==='code'?'Code completed':status==='started'?'In progress':'Not started'
 export const certificateMilestones=[50,100,150] as const
-export function certificateProgress(language:ProgramLanguage){
- const stats={code:0,learning:0,total:0,silver:0,gold:0}
+export function certificateProgress(language:ProgramLanguage,get:ReadProgress=getProgressItem){
+ const stats={code:0,learning:0,total:0,silver:0,gold:0},records=read(get),legacy=legacyProgress(get)
  for(const course of courseIndex())if(course.languages.includes(language))for(const topic of course.topics)for(const item of topic.items){
   stats.total++
-  const status=practicalStatus(activityProgress(item.chapter,item.index,language))
+  const status=practicalStatus(activityFromRecords(item.chapter,item.index,language,records,legacy))
   if(status==='learning'||status==='code')stats.code++
   if(status==='learning')stats.learning++
  }
@@ -90,12 +114,13 @@ export function courseLocation(chapter:number,index:number){
  return null
 }
 export function renderIndexTree(language:ProgramLanguage){
+ const records=read(),legacy=legacyProgress(getProgressItem)
  const aggregateClass=(code:number,learn:number,total:number)=>learn===total&&total>0?'index-complete':code===total&&total>0?'index-code-complete':''
  const counts=(code:number,learn:number,total:number)=>'<small class="index-counts"><span class="index-count-code">Code '+code+'/'+total+'</span><span class="index-count-learn">Learn '+learn+'/'+total+'</span></small>'
  return courseIndex().map((course,c)=>{
   const lang=course.languages.includes(language)?language:course.languages[0]
   const topics=course.topics.map((topic,t)=>{
-   const completions=topic.items.map(item=>activityProgress(item.chapter,item.index,lang))
+   const completions=topic.items.map(item=>activityFromRecords(item.chapter,item.index,lang,records,legacy))
    const statuses=completions.map(practicalStatus)
    const learn=statuses.filter(status=>status==='learning').length
    const code=statuses.filter(status=>status==='learning'||status==='code').length
