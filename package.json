@@ -9,7 +9,7 @@
     "verify:catalog": "node --experimental-strip-types scripts/verify-catalog.mjs",
     "prebuild": "npm run verify:catalog",
     "pretest:learn": "npm run verify:catalog",
-    "test:learn": "node --experimental-strip-types --test tests/learn.test.mjs",
+    "test:learn": "node --experimental-strip-types --test tests/*.test.mjs",
     "preview": "vite preview",
     "android:init": "npx cap init \"Code with Vivek\" com.codewithvivek.app --web-dir dist",
     "android:add": "npx cap add android",
