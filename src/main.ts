@@ -1,4 +1,4 @@
-import { renderIndexTree, problemMarkup, positionWorkspace } from './course-index'
+import { renderIndexTree, problemMarkup, positionWorkspace, certificateProgress, certificateMilestones } from './course-index'
 import { krCatalog } from './kr-content'
 import { ppsSpecs } from './pps-content'
 import { ppsLanguageSource } from './pps-languages'
@@ -442,10 +442,13 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderStats() {
-    return `<section class="stats-row account-stats" aria-label="Learning progress">
-      <div class="stat"><span>Completed</span><strong>${completedCount()}</strong></div>
-      <div class="stat"><span>Score</span><strong>${progress.xp[state.language] || 0}</strong></div>
-      <div class="stat"><span>Certificates</span><strong>0 / 3</strong></div>
+    const language=state.nav==='awards'?state.indexLanguage:state.language
+    const stats=certificateProgress(language)
+    return `<section class="stats-row account-stats progress-stats" aria-label="Learning progress">
+      <div class="stat stat-blue"><span>Code completed</span><strong>${stats.code}</strong></div>
+      <div class="stat stat-green"><span>Learning completed</span><strong>${stats.learning}</strong></div>
+      <div class="stat"><span>Silver / Gold</span><strong>${stats.silver} / ${stats.gold}</strong></div>
+      <div class="stat"><span>Score</span><strong>${progress.xp[language] || 0}</strong></div>
     </section>`
   }
 
@@ -818,7 +821,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHome() {
     const index=renderIndexTree(state.indexLanguage)
-    return '<section class="course-home"><div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><small>✓ Complete · 1–5 In progress · 0 Not started</small></div><div class="course-index">'+index+'</div></section>'
+    return '<section class="course-home"><div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><div class="index-legend"><small>○ Not started</small><small class="legend-code">✓ Code completed</small><small class="legend-learn">✓ Learning completed</small></div></div><div class="course-index">'+index+'</div></section>'
   }
 
   function openPractical(chapter:number,index:number,lang:Language){
@@ -848,16 +851,42 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderAwards() {
-    const done = completedCount()
+    const language=state.indexLanguage,stats=certificateProgress(language)
     const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerScore?: number; playerTwoScore?: number; playerXP?: number; playerTwoXP?: number; computerXP?: number; date: string } | null
     const lastBattlePlayerScore = lastBattle?.playerScore ?? lastBattle?.playerXP ?? 0
     const lastBattlePlayerTwoScore = lastBattle?.playerTwoScore ?? lastBattle?.playerTwoXP ?? lastBattle?.computerXP ?? 0
-    const milestones = [['Foundation Certificate',50,'Foundation'],['Intermediate Certificate',100,'Intermediate'],['Advanced Certificate',150,'Advanced']]
-    return `<section class="page-card awards"><div class="section-heading"><div><span class="eyebrow">${state.language}</span><h2>Certificate Achievement Centre</h2></div></div>
-      ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattlePlayerScore === lastBattlePlayerTwoScore ? 'Draw' : lastBattlePlayerScore > lastBattlePlayerTwoScore ? 'Player 1 Victory' : 'Player 2 Victory'}</h3><p>Player 1 ${lastBattlePlayerScore} · Player 2 ${lastBattlePlayerTwoScore}</p></div></article>` : ''}
-      <div class="certificate-grid">${milestones.map(([title,need]) => `<article class="certificate-card"><div class="certificate-seal">★</div><h3>${title}</h3><p>${need} experiments</p>
-        <div class="mini-progress"><span style="width:${Math.min(done / Number(need) * 100,100)}%"></span></div><strong>${done} / ${need} completed</strong><span class="locked">🔒 Locked</span>
-        <button class="secondary" id="previewCertificate" disabled>Preview Certificate</button></article>`).join('')}</div></section>`
+    const names=['Foundation','Intermediate','Advanced']
+    const tier=(kind:'silver'|'gold',need:number)=>{
+      const count=kind==='silver'?stats.code:stats.learning,earned=count>=need
+      return `<article class="certificate-card certificate-${kind} ${earned?'earned':''}"><div class="certificate-seal" aria-hidden="true">★</div><h3>${kind==='silver'?'Silver':'Gold'} Certificate</h3><p>${kind==='silver'?'Algorithm · Flowchart · Code':'All 6 learning activities'}</p><div class="mini-progress" role="progressbar" aria-label="${kind} progress" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${Math.min(count,need)}"><span style="width:${Math.min(count/need*100,100)}%"></span></div><strong>${Math.min(count,need)} / ${need} practicals</strong><span class="certificate-state">${earned?(kind==='silver'&&stats.learning>=need?'✓ Gold also earned':'✓ Earned'):'Locked'}</span><button class="secondary" data-certificate="${kind}:${need}" ${earned?'':'disabled'}>Download Certificate</button></article>`
+    }
+    return `<section class="page-card awards"><div class="section-heading"><div><h2>Certificate Achievement Centre</h2></div><label class="award-language">Progress language <select id="awardLanguage">${languages.map(lang=>`<option ${lang===language?'selected':''}>${lang}</option>`).join('')}</select></label></div>
+     <p class="certificate-info">Silver for Code completion; Gold for full Learning completion. Progress is counted per language across all applicable courses and practical labs.</p>
+     ${lastBattle ? `<article class="battle-award"><div class="certificate-seal">⚔</div><div><span class="eyebrow">LAST BATTLE</span><h3>${lastBattlePlayerScore === lastBattlePlayerTwoScore ? 'Draw' : lastBattlePlayerScore > lastBattlePlayerTwoScore ? 'Player 1 Victory' : 'Player 2 Victory'}</h3><p>Player 1 ${lastBattlePlayerScore} · Player 2 ${lastBattlePlayerTwoScore}</p></div></article>` : ''}
+     <div class="certificate-milestones">${certificateMilestones.map((need,i)=>`<section class="certificate-milestone"><h3>${names[i]} · ${need} practicals</h3><div class="certificate-tier-grid">${tier('silver',need)}${tier('gold',need)}</div></section>`).join('')}</div></section>`
+  }
+
+  async function downloadCertificate(kind:string,need:number){
+    const language=state.indexLanguage,stats=certificateProgress(language)
+    if(!certificateMilestones.some(n=>n===need)||!['silver','gold'].includes(kind)||(kind==='silver'?stats.code:stats.learning)<need)return
+    const {jsPDF}=await import('jspdf')
+    const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'})
+    const isGold=kind==='gold',color=isGold?[161,113,22]:[99,116,139]
+    doc.setFillColor(250,250,246);doc.rect(0,0,297,210,'F')
+    doc.setDrawColor(color[0],color[1],color[2]);doc.setLineWidth(2);doc.rect(9,9,279,192)
+    doc.setLineWidth(.4);doc.rect(13,13,271,184)
+    doc.setTextColor(23,43,73);doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('Code with Vivek',148.5,34,{align:'center'})
+    doc.setTextColor(color[0],color[1],color[2]);doc.setFontSize(33);doc.text((isGold?'GOLD':'SILVER')+' CERTIFICATE',148.5,58,{align:'center'})
+    doc.setTextColor(23,43,73);doc.setFont('helvetica','normal');doc.setFontSize(15);doc.text('Awarded to',148.5,78,{align:'center'})
+    doc.setFont('helvetica','bold');doc.setFontSize(25)
+    const name=progress.profile.name.trim()||'Learner'
+    doc.text(doc.splitTextToSize(name,240).slice(0,2),148.5,94,{align:'center'})
+    doc.setFont('helvetica','normal');doc.setFontSize(15)
+    doc.text('for completing '+need+' practicals in '+language,148.5,123,{align:'center'})
+    doc.text(isGold?'Algorithm, Flowchart, Code and all Learn activities':'Algorithm, Flowchart and Code',148.5,135,{align:'center'})
+    doc.setFontSize(12);doc.text('Issued '+new Date().toLocaleDateString('en-IN'),148.5,153,{align:'center'})
+    doc.setFontSize(11);doc.text('Learning achievement from Code with Vivek  |  Based on progress saved on this device',148.5,178,{align:'center'})
+    doc.save('Code-with-Vivek-'+kind+'-'+need+'-'+language.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf')
   }
 
   function simulationHtml(exp: Experiment) {
@@ -1518,6 +1547,11 @@ const flowchartData: FlowchartDefinition[] = [
       if(target)choose(target)
       else if(event.target===chooser|| (event.target as Element).closest('#closeCourseChooser'))chooser.close()
     })
+    document.querySelector('#awardLanguage')?.addEventListener('change',e=>{state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render()})
+    document.querySelectorAll<HTMLButtonElement>('[data-certificate]').forEach(button=>button.addEventListener('click',async()=>{
+      const [kind,need]=button.dataset.certificate!.split(':');button.disabled=true
+      try{await downloadCertificate(kind,Number(need))}catch{button.textContent='Retry download'}finally{button.disabled=false}
+    }))
     document.querySelector('#indexLanguage')?.addEventListener('change',e=>{const opened=Array.from(document.querySelectorAll<HTMLDetailsElement>('.course-index details')).map(el=>el.open);state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render();document.querySelectorAll<HTMLDetailsElement>('.course-index details').forEach((el,i)=>el.open=opened[i])})
     document.querySelector('#navMore')?.addEventListener('click',()=>{state.mobileNavOpen=!state.mobileNavOpen;syncChrome()})
     document.querySelector('#workspaceFocus')?.addEventListener('click',()=>{state.workspaceFocus=!state.workspaceFocus;state.mobileNavOpen=false;syncChrome()})
