@@ -268,7 +268,7 @@ export function mountLearn(root,config) {
         const mask=hidden()
         if(targets().some(t=>!p.solved[t.id]||p.values[t.id]!==t.text))return
         const level=session.level;p.running=true;p.result=null;render()
-        p.result=await execute(config,reconstruct(lines,mask,p.values));p.running=false;if(p.result.success)config.onComplete?.('Fill the Code')
+        p.result=await execute(config,reconstruct(lines,mask,p.values));p.running=false;if(p.result.success)config.onComplete?.('Fill the Code',level)
         if(session.mode==='fill'&&session.level===level&&current()===p)session.refresh?.();return
       }
       default:return

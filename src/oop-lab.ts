@@ -1,4 +1,5 @@
-import { activityProgress, markActivity, problemMarkup, positionWorkspace, courseLocation, practicalStatus, statusClass, statusLabel } from './course-index'
+import { setProgressItem } from './account-store'
+import { activityProgress, markActivity, problemMarkup, positionWorkspace, courseLocation, practicalStatus, statusClass, statusLabel, markFillLevel } from './course-index'
 import { krCatalog,krChapterNames,krMods } from './kr-content'
 import { dsaCatalog,dsaMods,dsaSimulation,dsaComplexity,dsaTraceLength } from './dsa-content'
 import './dsa.css'
@@ -285,7 +286,7 @@ function switchMode(mode:Mode){
  if(saved)Object.assign(state,saved,{running:false})
  else reset()
 }
-function rememberPractical(){try{localStorage.setItem('codeWithVivekLastPractical',JSON.stringify({chapter:activeChapter,index:state.index,lang:state.lang}))}catch{}}
+function rememberPractical(){try{setProgressItem('codeWithVivekLastPractical',JSON.stringify({chapter:activeChapter,index:state.index,lang:state.lang}))}catch{}}
 function newPractical(){rememberPractical();if(dsa)simulationPositions[simKey()]=0;state.snapshots={};state.mode='Algorithm';reset();if(basic)basicOptions?.onSelect(state.index,state.lang)}
 const option=(value:string,label:string,selected:boolean)=>'<option value="'+esc(value)+'" '+(selected?'selected':'')+'>'+esc(label)+'</option>'
 function explanation(line:string){
@@ -344,8 +345,9 @@ function bindLearn(){
   language:lang,source:text,input,expected,
   question:'Write a '+lang+' program for '+s.title.replace(/[.!?]+$/,'')+'. '+s.concept,
   explain:(line:string)=>explanation(line),
-  onComplete:(activity:'Line by Line'|'Notebook'|'Fill the Code')=>{
+  onComplete:(activity:'Line by Line'|'Notebook'|'Fill the Code',level?:number)=>{
    markActivity(chapter,index,lang,activity)
+   if(activity==='Fill the Code'&&level)markFillLevel(chapter,index,lang,level)
    if(activeChapter===chapter&&state.index===index&&state.lang===lang){
     const completed=activityProgress(chapter,index,lang)
     const label=document.querySelector('.lesson-completion')

@@ -1,4 +1,6 @@
-import { renderIndexTree, problemMarkup, positionWorkspace, certificateProgress, certificateMilestones } from './course-index'
+import { getProgressItem,setProgressItem,guestSnapshot,importGuestProgress } from './account-store'
+import { account,initializeCloud,googleSignIn,logout,syncNow,loadStudentRows,type StudentRow } from './cloud-account'
+import { renderIndexTree, problemMarkup, positionWorkspace, certificateProgress, certificateMilestones, fillLevelCounts } from './course-index'
 import { krCatalog } from './kr-content'
 import { ppsSpecs } from './pps-content'
 import { ppsLanguageSource } from './pps-languages'
@@ -286,8 +288,16 @@ const flowchartData: FlowchartDefinition[] = [
     return { completed, xp, difficulty, mistakes, profile: { name: '', enrollment: '', institution: '' } }
   }
 
-  const saved = localStorage.getItem('codeWithVivekProgress')
-  let progress: Progress = saved ? { ...defaultProgress(), ...JSON.parse(saved) } : defaultProgress()
+  function readProgress():Progress {
+    const baseline=defaultProgress()
+    try{
+      const saved=JSON.parse(getProgressItem('codeWithVivekProgress')||'{}')
+      return {...baseline,...saved,profile:{...baseline.profile,...saved.profile},completed:{...baseline.completed,...saved.completed},xp:{...baseline.xp,...saved.xp},difficulty:{...baseline.difficulty,...saved.difficulty},mistakes:{...baseline.mistakes,...saved.mistakes}}
+    }catch{return baseline}
+  }
+  let progress:Progress=readProgress()
+  let teacherRows:StudentRow[]=[]
+  let teacherLoaded=false,teacherError='',teacherLoading=false
   const state = {
     chapter: 1,
     dsaChapter: 18,
@@ -350,7 +360,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
   let battleCountdownHandle: number | undefined
 
-  const save = () => localStorage.setItem('codeWithVivekProgress', JSON.stringify(progress))
+  const save = () => setProgressItem('codeWithVivekProgress', JSON.stringify(progress))
   const key = () => (state.nav==='battle'?'battle-'+state.battle.dsaRound+'-':'')+`${state.language}-${state.experiment}-${state.game}`
   function isPlayableText(value: unknown): value is string {
     return typeof value === 'string' && value.trim().length > 0
@@ -714,7 +724,7 @@ const flowchartData: FlowchartDefinition[] = [
     stopBattleTimers()
     state.battle.timerRunning = false
     state.battle.complete = true
-    localStorage.setItem('codeWithVivekLastBattle', JSON.stringify({
+    setProgressItem('codeWithVivekLastBattle', JSON.stringify({
       playerScore: state.battle.playerScore, playerTwoScore: state.battle.playerTwoScore, date: new Date().toISOString()
     }))
     render()
@@ -821,7 +831,7 @@ const flowchartData: FlowchartDefinition[] = [
 
   function renderHome() {
     const index=renderIndexTree(state.indexLanguage)
-    return '<section class="course-home"><div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><div class="index-legend"><small>○ Not started</small><small class="legend-code">✓ Code completed</small><small class="legend-learn">✓ Learning completed</small></div></div><div class="course-index">'+index+'</div></section>'
+    return '<section class="course-home">'+accountBar()+'<div class="course-home-head"><h1>Course Index</h1><button class="primary" data-action="continue">Continue Learning</button></div><div class="index-controls"><label>Progress language <select id="indexLanguage">'+languages.map(lang=>'<option '+(lang===state.indexLanguage?'selected':'')+'>'+lang+'</option>').join('')+'</select></label><div class="index-legend"><small>○ Not started</small><small class="legend-code">✓ Code completed</small><small class="legend-learn">✓ Learning completed</small></div></div><div class="course-index">'+index+'</div></section>'
   }
 
   function openPractical(chapter:number,index:number,lang:Language){
@@ -840,19 +850,50 @@ const flowchartData: FlowchartDefinition[] = [
     return '<button type="button" class="drawer-backdrop" aria-label="Close navigation"></button><aside class="mobile-drawer" aria-label="Navigation menu" inert><div class="drawer-head"><strong>Code with Vivek</strong><button type="button" id="drawerClose" aria-label="Close navigation">×</button></div>'+[['home','Home'],['games','Programming'],['dsa','Data Structures & Algorithms'],['battle','Battle'],['awards','Awards & Progress'],['profile','Profile & Settings']].map(([id,label])=>'<button type="button" data-nav="'+id+'">'+navIcon(id)+'<span>'+label+'</span></button>').join('')+'<button type="button" data-index-labs> '+navIcon('games')+'<span>Practical Labs</span></button></aside>'
   }
 
+  function accountBar(){
+    const user=account.user
+    return `<section class="account-bar"><div><strong>${user?escapeHtml(user.name||user.email):'Your learning account'}</strong><small data-cloud-status role="status">${escapeHtml(account.enabled?account.status:'Guest · Google login setup pending')}</small></div>${user?'<button type="button" class="secondary" data-nav="profile">Profile</button>':`<button type="button" class="secondary" data-account-action="signin" ${account.enabled?'':'disabled'}>Continue with Google</button>`}</section>`
+  }
+  function renderAccountDetails(){
+    const user=account.user
+    return `<section class="account-details"><div class="account-bar"><div><strong>${user?escapeHtml(user.name||'Student'):'Guest learner'}</strong><small>${user?escapeHtml(user.email):'Sign in to use the same progress on multiple devices.'}</small><small data-cloud-status role="status">${escapeHtml(account.status)}</small></div>${user?'<button class="secondary" data-account-action="logout">Sign out</button>':`<button class="primary" data-account-action="signin" ${account.enabled?'':'disabled'}>Continue with Google</button>`}</div>
+    ${!account.enabled?'<p>Google login requires Firebase configuration. You can continue using local progress.</p>':''}
+    ${user?`<div class="account-actions"><button class="secondary" data-account-action="sync">Sync progress</button>${Object.keys(guestSnapshot()).length?'<button class="secondary" data-account-action="import">Import my guest progress</button>':''}</div>`:'<p>Google supplies your name and email. Authorized teachers can view learning progress and export records. No Gmail mailbox access is requested.</p>'}</section>`
+  }
+  function renderLanguageProgress(){
+    return `<section class="profile-language-progress"><h3>Language-wise Progress</h3>${languages.map(lang=>{const stats=certificateProgress(lang),levels=fillLevelCounts(lang);return `<article class="profile-language"><div><strong>${lang}</strong><small>${stats.total} practicals</small></div><div class="profile-progress-track"><span style="width:${stats.total?stats.code/stats.total*100:0}%"></span><i style="width:${stats.total?stats.learning/stats.total*100:0}%"></i></div><small>Code ${stats.code} · Learn ${stats.learning} · Silver ${stats.silver} · Gold ${stats.gold}</small><small>Fill levels: 1 · ${levels[0]} | 2 · ${levels[1]} | 3 · ${levels[2]}</small></article>`}).join('')}</section>`
+  }
+  function teacherStats(row:StudentRow,language:Language){
+    return certificateProgress(language,key=>row.progress[key]?.value??null)
+  }
+  function renderTeacher(){
+    if(!account.user?.admin)return ''
+    const stats=teacherRows.map(row=>teacherStats(row,state.indexLanguage))
+    return `<section class="teacher-dashboard"><h3>Teacher Dashboard</h3><p>Read-only, self-reported learning progress for signed-in students. These records are not proctored grades.</p><div class="teacher-tools"><label>Language <select id="teacherLanguage">${languages.map(lang=>`<option ${lang===state.indexLanguage?'selected':''}>${lang}</option>`).join('')}</select></label><button class="secondary" data-account-action="teacher-load" ${teacherLoading?'disabled':''}>${teacherLoading?'Loading…':'Load students'}</button><button class="secondary" data-account-action="teacher-export" ${!teacherLoaded?'disabled':''}>Export CSV</button></div>
+    ${teacherError?`<p role="alert">${escapeHtml(teacherError)}</p>`:''}
+    ${teacherLoaded?`<div class="teacher-totals"><span>Students <b>${teacherRows.length}</b></span><span>Code <b>${stats.reduce((n,s)=>n+s.code,0)}</b></span><span>Learn <b>${stats.reduce((n,s)=>n+s.learning,0)}</b></span></div><label>Search students <input id="teacherSearch" placeholder="Name or email"></label><div class="teacher-table-wrap"><table class="teacher-table"><thead><tr><th>Student</th><th>Code</th><th>Learn</th><th>Silver</th><th>Gold</th></tr></thead><tbody>${teacherRows.map((row,i)=>`<tr data-student-row><td><strong>${escapeHtml(row.name||'Student')}</strong><small>${escapeHtml(row.email)}</small></td><td>${stats[i].code}</td><td>${stats[i].learning}</td><td>${stats[i].silver}</td><td>${stats[i].gold}</td></tr>`).join('')}</tbody></table></div><small>Up to 2,000 students per load; export contains loaded records for selected language.</small>`:''}</section>`
+  }
+  function exportTeacherCsv(){
+    if(!account.user?.admin||!teacherLoaded)return
+    const cell=(value:unknown)=>{let s=String(value??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+    const rows=[['Name','Email','Language','Code Completed','Learning Completed','Silver','Gold'],...teacherRows.map(row=>{const s=teacherStats(row,state.indexLanguage);return [row.name,row.email,state.indexLanguage,s.code,s.learning,s.silver,s.gold]})]
+    const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    const link=document.createElement('a');link.href=url;link.download='Code-with-Vivek-student-progress.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
   function renderProfile() {
     return `<section class="page-card profile"><span class="eyebrow">STUDENT PROFILE</span><h2>Your Learning Profile</h2>
+      ${renderAccountDetails()}
       <div class="profile-form">
-        <label>Full Name<input id="profileName" value="${escapeHtml(progress.profile.name)}" placeholder="Enter full name"></label>
+        <label>Full Name<input id="profileName" value="${escapeHtml(progress.profile.name||account.user?.name||'')}" placeholder="Enter full name"></label>
         <label>Enrollment Number<input id="profileEnrollment" value="${escapeHtml(progress.profile.enrollment)}" placeholder="Optional"></label>
         <label>Institution Name<input id="profileInstitution" value="${escapeHtml(progress.profile.institution)}" placeholder="Optional"></label>
         <button class="primary" id="saveProfile">Save Profile</button>
-      </div><div class="profile-settings"><h3>Appearance &amp; app</h3>${renderAppearanceSettings()}<div class="profile-app-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div></div></section>`
+      </div>${renderLanguageProgress()}${renderTeacher()}<div class="profile-settings"><h3>Appearance &amp; app</h3>${renderAppearanceSettings()}<div class="profile-app-actions"><button id="installApp" class="secondary">Install App</button><button id="apkBtn" class="secondary unavailable" title="APK not configured">Android APK</button></div></div></section>`
   }
 
   function renderAwards() {
     const language=state.indexLanguage,stats=certificateProgress(language)
-    const lastBattle = JSON.parse(localStorage.getItem('codeWithVivekLastBattle') || 'null') as { playerScore?: number; playerTwoScore?: number; playerXP?: number; playerTwoXP?: number; computerXP?: number; date: string } | null
+    const lastBattle = JSON.parse(getProgressItem('codeWithVivekLastBattle') || 'null') as { playerScore?: number; playerTwoScore?: number; playerXP?: number; playerTwoXP?: number; computerXP?: number; date: string } | null
     const lastBattlePlayerScore = lastBattle?.playerScore ?? lastBattle?.playerXP ?? 0
     const lastBattlePlayerTwoScore = lastBattle?.playerTwoScore ?? lastBattle?.playerTwoXP ?? lastBattle?.computerXP ?? 0
     const names=['Foundation','Intermediate','Advanced']
@@ -879,13 +920,13 @@ const flowchartData: FlowchartDefinition[] = [
     doc.setTextColor(color[0],color[1],color[2]);doc.setFontSize(33);doc.text((isGold?'GOLD':'SILVER')+' CERTIFICATE',148.5,58,{align:'center'})
     doc.setTextColor(23,43,73);doc.setFont('helvetica','normal');doc.setFontSize(15);doc.text('Awarded to',148.5,78,{align:'center'})
     doc.setFont('helvetica','bold');doc.setFontSize(25)
-    const name=progress.profile.name.trim()||'Learner'
+    const name=progress.profile.name.trim()||account.user?.name||'Learner'
     doc.text(doc.splitTextToSize(name,240).slice(0,2),148.5,94,{align:'center'})
     doc.setFont('helvetica','normal');doc.setFontSize(15)
     doc.text('for completing '+need+' practicals in '+language,148.5,123,{align:'center'})
     doc.text(isGold?'Algorithm, Flowchart, Code and all Learn activities':'Algorithm, Flowchart and Code',148.5,135,{align:'center'})
     doc.setFontSize(12);doc.text('Issued '+new Date().toLocaleDateString('en-IN'),148.5,153,{align:'center'})
-    doc.setFontSize(11);doc.text('Learning achievement from Code with Vivek  |  Based on progress saved on this device',148.5,178,{align:'center'})
+    doc.setFontSize(11);doc.text('Learning achievement from Code with Vivek  |  Based on the learner\'s saved progress',148.5,178,{align:'center'})
     doc.save('Code-with-Vivek-'+kind+'-'+need+'-'+language.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf')
   }
 
@@ -1547,6 +1588,21 @@ const flowchartData: FlowchartDefinition[] = [
       if(target)choose(target)
       else if(event.target===chooser|| (event.target as Element).closest('#closeCourseChooser'))chooser.close()
     })
+    document.querySelectorAll<HTMLButtonElement>('[data-account-action]').forEach(button=>button.addEventListener('click',async()=>{
+      const action=button.dataset.accountAction
+      if(action==='signin'){await googleSignIn();return}
+      if(action==='logout'){if(confirm('Sign out? Progress already saved to this account stays available on this device.'))await logout();return}
+      if(action==='sync'){button.disabled=true;await syncNow();progress=readProgress();render();return}
+      if(action==='import'){if(confirm('Import guest completion records into your own account? Guest records will not be erased.')){importGuestProgress();await syncNow();progress=readProgress();render()}return}
+      if(action==='teacher-load'&&account.user?.admin){
+        teacherLoading=true;teacherError='';render()
+        try{teacherRows=await loadStudentRows();teacherLoaded=true}catch{teacherError='Unable to load students. Check teacher authorization and connection.'}
+        finally{teacherLoading=false;render()}return
+      }
+      if(action==='teacher-export')exportTeacherCsv()
+    }))
+    document.querySelector('#teacherLanguage')?.addEventListener('change',e=>{state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render()})
+    document.querySelector('#teacherSearch')?.addEventListener('input',e=>{const q=(e.target as HTMLInputElement).value.trim().toLowerCase();document.querySelectorAll<HTMLElement>('[data-student-row]').forEach(row=>row.hidden=!row.textContent?.toLowerCase().includes(q))})
     document.querySelector('#awardLanguage')?.addEventListener('change',e=>{state.indexLanguage=(e.target as HTMLSelectElement).value as Language;render()})
     document.querySelectorAll<HTMLButtonElement>('[data-certificate]').forEach(button=>button.addEventListener('click',async()=>{
       const [kind,need]=button.dataset.certificate!.split(':');button.disabled=true
@@ -1957,7 +2013,7 @@ const flowchartData: FlowchartDefinition[] = [
       }
     })
     document.querySelector('[data-action="continue"]')?.addEventListener('click', () => {
-      try{const last=JSON.parse(localStorage.getItem('codeWithVivekLastPractical')||'null');if(last){openPractical(last.chapter,last.index,last.lang);return}}catch{}
+      try{const last=JSON.parse(getProgressItem('codeWithVivekLastPractical')||'null');if(last){openPractical(last.chapter,last.index,last.lang);return}}catch{}
       state.nav='games';render();positionWorkspace()
     })
 
@@ -2099,7 +2155,18 @@ const flowchartData: FlowchartDefinition[] = [
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'))
   }
 
-  render()
+  window.addEventListener('cwv-account-state',()=>{
+    document.querySelectorAll<HTMLElement>('[data-cloud-status]').forEach(el=>el.textContent=account.status)
+    // Teacher access can arrive asynchronously after the initial authenticated render.
+    if(state.nav==='profile'&&account.user?.admin&&!document.querySelector('.teacher-dashboard'))render()
+  })
+  document.querySelector('#app')!.innerHTML='<main class="account-startup"><strong>Code with Vivek</strong><p>Loading your learning workspace…</p></main>'
+  void initializeCloud().finally(()=>{
+    progress=readProgress()
+    if(account.user&&!progress.profile.name)progress.profile.name=account.user.name
+    render()
+  })
+
 
 
 
