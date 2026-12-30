@@ -188,3 +188,25 @@ test('Complex DSA code receives verified output in every language without online
   assert.equal(differentInput.kind,'unavailable')
  }
 })
+
+test('Level 1 has exactly one shuffled answer per actual blank, including duplicates',async()=>{
+ const {choiceBank,chooseAnswer}=await import('../src/learn-model.js')
+ const tokens=[{id:'0:0',text:'int'},{id:'0:2',text:'main'},{id:'1:0',text:'int'}]
+ const puzzle={active:'0:0',values:{},solved:{}}
+ const cards=choiceBank(tokens,puzzle,()=>0)
+ assert.deepEqual(cards.map(t=>t.text).sort(),['int','int','main'])
+ assert.notDeepEqual(cards.map(t=>t.id),tokens.map(t=>t.id))
+ assert.deepEqual(choiceBank(tokens,puzzle,()=>.9).map(t=>t.id),cards.map(t=>t.id))
+ assert.equal(chooseAnswer(tokens,puzzle,'0:2'),null)
+ assert.equal(choiceBank(tokens,puzzle).length,3)
+ // The two identical words can be used interchangeably without consuming the wrong occurrence.
+ const first=chooseAnswer(tokens,puzzle,'1:0')
+ assert.equal(first.id,'0:0');assert.equal(acceptToken(tokens,puzzle,first.id,first.text),true)
+ assert.equal(puzzle.active,'0:2');assert.equal(choiceBank(tokens,puzzle).length,2)
+ const second=chooseAnswer(tokens,puzzle,'0:2')
+ assert.equal(acceptToken(tokens,puzzle,second.id,second.text),true)
+ const last=chooseAnswer(tokens,puzzle,'0:0')
+ assert.equal(acceptToken(tokens,puzzle,last.id,last.text),true)
+ assert.equal(choiceBank(tokens,puzzle).length,0)
+ assert.equal(puzzle.active,'')
+})
