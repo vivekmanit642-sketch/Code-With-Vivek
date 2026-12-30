@@ -245,3 +245,47 @@
 
 .professional-shell .battle-execution.verified h2,.professional-shell .battle-execution.verified pre{color:#a7f3d0}
 .professional-shell .battle-execution-detail{font:12px/1.5 system-ui,sans-serif;margin:8px 0 0;color:#c5d4e7;overflow-wrap:anywhere}
+
+/* One shared completion scheme for courses, practicals, chooser and certificates. */
+.index-code-complete>summary,.index-code-complete.index-practical,.course-chooser .index-practical.index-code-complete{background:#dbeafe!important;color:#17438e!important;border-color:#93c5fd!important}
+.index-code-complete>summary .index-number,.index-code-complete>summary small,.index-code-complete.index-practical small,.index-code-complete.index-practical .index-number{color:#17438e!important}
+.index-counts{display:grid;gap:2px;text-align:right;line-height:1.35;font-variant-numeric:tabular-nums}
+.index-count-code{color:inherit}
+.index-count-learn{color:inherit}
+.index-legend{display:flex;gap:5px;flex-wrap:wrap}
+.index-legend small{padding:4px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--border)}
+.index-legend .legend-code,.lesson-completion.index-code-complete{background:#dbeafe!important;color:#17438e!important}
+.index-legend .legend-learn,.lesson-completion.index-complete{background:#dcfce7!important;color:#166534!important}
+.lesson-completion{padding:6px 8px;border-radius:6px;font-weight:600}
+.oop-tabs button.activity-code-done{color:#17438e!important;border-color:#93c5fd!important;background:#dbeafe!important}
+.oop-tabs button.activity-learn-done{color:#166534!important;border-color:#22c55e!important;background:#dcfce7!important}
+.oop-tabs button.selected.activity-done{box-shadow:inset 0 -3px 0 currentColor}
+.professional-shell .progress-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.progress-stats .stat.stat-blue{background:#dbeafe!important;color:#17438e!important}
+.progress-stats .stat.stat-green{background:#dcfce7!important;color:#166534!important}
+.progress-stats .stat.stat-blue *,.progress-stats .stat.stat-green *{color:inherit!important}
+.certificate-info{font-size:13px;color:var(--secondary);margin:8px 12px}
+.certificate-milestones{display:grid;gap:12px;padding:10px}
+.certificate-milestone{border:1px solid var(--border);border-radius:10px;padding:10px;min-width:0}
+.certificate-milestone>h3{margin:0 0 8px;font-size:15px;color:var(--text)}
+.certificate-tier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.certificate-tier-grid .certificate-card{min-width:0;padding:10px;display:grid;align-content:start;gap:5px}
+.certificate-tier-grid .certificate-card h3{font-size:15px;margin:5px 0}
+.certificate-tier-grid .certificate-card p{margin:0;font-size:12px;line-height:1.4}
+.certificate-tier-grid .certificate-state{font-size:12px;font-weight:700;color:var(--secondary)}
+.certificate-tier-grid .certificate-card button{min-width:0;white-space:normal;overflow-wrap:anywhere;padding:7px 5px;font-size:11px;min-height:38px}
+.certificate-tier-grid .certificate-silver{background:#eff6ff!important;color:#17438e!important;border-color:#93c5fd!important}
+.certificate-tier-grid .certificate-gold{background:#f0fdf4!important;color:#166534!important;border-color:#86efac!important}
+.certificate-tier-grid .certificate-silver *,.certificate-tier-grid .certificate-gold *{color:inherit}
+.certificate-tier-grid .certificate-silver .certificate-seal{border-color:#8495ac;color:#64748b}
+.certificate-tier-grid .certificate-gold .certificate-seal{border-color:#d6a634;color:#a16207}
+.certificate-tier-grid .certificate-silver .mini-progress span{background:#2563eb}
+.certificate-tier-grid .certificate-gold .mini-progress span{background:#16a34a}
+.certificate-tier-grid .certificate-card .mini-progress{background:#cbd5e1;margin:4px 0}
+.certificate-tier-grid .certificate-card button{background:#fff!important;color:#233a56!important;border:1px solid #a6b9d3}
+.certificate-tier-grid .certificate-card button:disabled{opacity:.6}
+.certificate-tier-grid .certificate-card.earned{border-width:2px}
+.award-language{font-size:12px;display:grid;gap:4px}
+@media(max-width:760px){.professional-shell .progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.certificate-milestones{padding:5px}.certificate-milestone{padding:7px}.certificate-tier-grid .certificate-card{padding:7px}.course-index .index-counts{font-size:10px}.certificate-info{margin:6px 8px}}
+.oop-tabs button.activity-done.activity-code-done:not(.selected){color:#17438e!important;border-color:#93c5fd!important;background:#dbeafe!important}
+.oop-tabs button.activity-done.activity-learn-done:not(.selected){color:#166534!important;border-color:#22c55e!important;background:#dcfce7!important}
