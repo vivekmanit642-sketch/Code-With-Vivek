@@ -1,5 +1,5 @@
 import './learn.css'
-import { tokenize, blanks, characters, reconstruct, completedRows, acceptToken, normalizeTokenInput } from './learn-model.js'
+import { tokenize, blanks, characters, reconstruct, completedRows, acceptToken, normalizeTokenInput, choiceBank, chooseAnswer } from './learn-model.js'
 import { runLocalProgram } from './local-runner'
 import { executeArrangedBattleCode } from './battle-runner'
 
@@ -102,6 +102,7 @@ export function mountLearn(root,config) {
     })
     const hint=root.querySelector('[data-learn-action="hint"]')
     if(hint) hint.disabled=!!p.hints[id]||p.values[id]===targets().find(t=>t.id===id)?.text
+    syncBank()
   }
   function letterFeedback(value, answer) {
     return characters(value,answer).map(({char,correct})=>'<span class="'+(correct?'learn-correct':'learn-wrong')+'">'+esc(char)+'</span>').join('')
@@ -114,9 +115,31 @@ export function mountLearn(root,config) {
     return '<div class="learn-fill-code'+(count===all.length?' completed':'')+'" role="region" aria-label="Fill the Code" tabindex="0">'+lines.map((line,i)=>'<div class="learn-fill-line'+(complete[i]?' line-complete':'')+'" data-fill-row="'+i+'"><span class="learn-number">'+(i+1)+'</span><div class="learn-token-row">'+line.map(t=>{
       if(!mask.has(t.id)||p.solved[t.id])return '<code class="'+(p.solved[t.id]?'learn-correct':'')+'">'+esc(t.text)+'</code>'
       const val=p.values[t.id]||''
-      return '<label class="learn-token '+(p.active===t.id?'active ':'')+(val&&!t.text.startsWith(val)?'wrong':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="next" spellcheck="false" value="'+esc(val)+'"><span class="learn-feedback" aria-hidden="true">'+letterFeedback(val,t.text)+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
+      return '<label class="learn-token '+(p.active===t.id?'active ':'')+(val&&!t.text.startsWith(val)?'wrong':'')+'"><input data-learn-token="'+t.id+'" aria-label="Line '+(i+1)+' blank '+(line.indexOf(t)+1)+'" '+(session.level===1?'readonly inputmode="none" aria-readonly="true"':'')+' autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="next" spellcheck="false" value="'+esc(val)+'"><span class="learn-feedback" aria-hidden="true">'+letterFeedback(val,t.text)+'</span><span class="learn-answer" '+(p.hints[t.id]&&p.active===t.id&&val!==t.text?'':'hidden')+'>'+esc(t.text)+'</span></label>'
     }).join('')+'</div></div>').join('')+'</div>'+
     '<span class="learn-sr" aria-live="polite">'+count+' of '+all.length+' completed</span>'
+  }
+  function bankHtml(){
+    if(session.level!==1)return ''
+    const p=current(),cards=choiceBank(targets(),p)
+    if(!cards.length)return ''
+    const active=targets().find(t=>t.id===p.active)
+    return '<section class="learn-choices" aria-label="Available Answers"><div class="learn-choice-head"><strong>Available Answers</strong><span>'+cards.length+' remaining</span></div><p class="learn-choice-status" role="status">'+(active?'Select the answer for line '+(Number(active.id.split(':')[0])+1):'Select a blank')+'</p><div class="learn-choice-list">'+cards.map(t=>'<button type="button" data-learn-choice="'+t.id+'"><code>'+esc(t.text)+'</code></button>').join('')+'</div></section>'
+  }
+  function syncBank(){
+    if(session.level!==1)return
+    const bank=root.querySelector('.learn-choices')
+    if(!bank)return
+    const cards=choiceBank(targets(),current())
+    if(!cards.length){bank.remove();return}
+    const ids=new Set(cards.map(t=>t.id))
+    bank.querySelectorAll('[data-learn-choice]').forEach(card=>{
+      if(!ids.has(card.dataset.learnChoice))card.remove()
+      else card.classList.remove('wrong-choice')
+    })
+    bank.querySelector('.learn-choice-head span').textContent=cards.length+' remaining'
+    const active=targets().find(t=>t.id===current().active)
+    bank.querySelector('.learn-choice-status').textContent=active?'Select the answer for line '+(Number(active.id.split(':')[0])+1):'Select a blank'
   }
   function render() {
     if(!root.isConnected)return
@@ -135,7 +158,7 @@ export function mountLearn(root,config) {
       panel='<section class="learn-panel"><div class="learn-panel-head"><strong>Notebook</strong><span>'+(steps.length?session.note+1:0)+' / '+steps.length+'</span></div>'+progress(steps.length?session.note+1:0,steps.length)+'<div class="learn-controls">'+button('note-reset','↺ Reset',session.noteRunning)+button('note-prev','← Previous',session.note===0||session.noteRunning)+(session.note<steps.length-1?button('note-next','Next →',false,true):button('note-run',session.noteRunning?'Running…':'Run Code',session.noteRunning,true))+'</div></section>'
     }else {
       const p=current(),all=targets(),count=all.filter(t=>p.solved[t.id]).length
-      paper=puzzleHtml()+(config.expected!==undefined?'<div class="learn-expected"><strong>Expected Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
+      paper=puzzleHtml()+bankHtml()+(config.expected!==undefined?'<div class="learn-expected"><strong>Expected Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
       toolbar='<section class="learn-fill-toolbar" aria-label="Fill the Code controls"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+'<div class="learn-controls">'+button('fill-reset','↺ Restart',p.running)+button('hint','Hint',!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('fill-run',p.running?'Running…':'▶ Run',count!==all.length||p.running,true)+'</div></section>'
       panel=p.result?'<section class="learn-panel">'+terminal(p.result)+(p.result.success?'<div class="learn-finished">✓ Level '+session.level+' completed!'+(session.level<3?button('next-level','Next Level →'): '')+'</div>':'')+'</section>':''
     }
@@ -174,13 +197,14 @@ export function mountLearn(root,config) {
     const announced=root.querySelector('.learn-sr')
     if(announced)announced.textContent=count+' of '+total+' completed'
     syncCompletedLines(p,level)
+    syncBank()
     if(wasActive&&p.active)select(p.active,focused)
     else if(focused&&count===total){const run=panel?.querySelector('[data-learn-action="fill-run"]');run?.focus({preventScroll:true});run?.scrollIntoView({block:'nearest',behavior:'auto'})}
   }
   root.addEventListener('focusin',e=>{if(e.target.dataset?.learnToken)select(e.target.dataset.learnToken)})
   function validateInput(e) {
     const input=e.target,id=input.dataset?.learnToken
-    if(!id||!root.contains(input)||session.mode!=='fill')return
+    if(!id||!root.contains(input)||session.mode!=='fill'||session.level===1)return
     const p=current(),t=targets().find(x=>x.id===id)
     if(!t||p.solved[id])return
     p.values[id]=input.value;p.result=null
@@ -210,6 +234,22 @@ export function mountLearn(root,config) {
     if(b.dataset.learnLevel){session.level=Number(b.dataset.learnLevel);render();return}
     if(b.dataset.learnLine!==undefined){session.line=Math.max(0,steps.findIndex(x=>x.index===Number(b.dataset.learnLine)));render();return}
     const p=current()
+    if(b.dataset.learnChoice!==undefined&&session.mode==='fill'&&session.level===1){
+      const target=chooseAnswer(targets(),p,b.dataset.learnChoice)
+      if(target){
+        p.result=null
+        finishNow(p,target,1)
+        // Keep the choices in view; the next blank is highlighted without opening a keyboard.
+        root.querySelector('.learn-choices [data-learn-choice]')?.focus({preventScroll:true})
+        if(!remaining().length)root.querySelector('[data-learn-action="fill-run"]')?.focus({preventScroll:true})
+      }else{
+        root.querySelectorAll('.wrong-choice').forEach(el=>el.classList.remove('wrong-choice'))
+        b.classList.add('wrong-choice')
+        const message=root.querySelector('.learn-choice-status')
+        if(message)message.textContent='Not the selected blank. Try again.'
+      }
+      return
+    }
     switch(b.dataset.learnAction){
       case 'line-prev':session.line=Math.max(0,session.line-1);break
       case 'line-next':session.line=Math.min(steps.length-1,session.line+1);break

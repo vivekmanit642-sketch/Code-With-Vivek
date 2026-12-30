@@ -1,4 +1,4 @@
-import { activityProgress, markActivity, problemMarkup, positionWorkspace, courseLocation } from './course-index'
+import { activityProgress, markActivity, problemMarkup, positionWorkspace, courseLocation, practicalStatus, statusClass, statusLabel } from './course-index'
 import { krCatalog,krChapterNames,krMods } from './kr-content'
 import { dsaCatalog,dsaMods,dsaSimulation,dsaComplexity,dsaTraceLength } from './dsa-content'
 import './dsa.css'
@@ -316,12 +316,12 @@ function editor(){const active=selectedMod();return '<section class="oop-editor"
 function view(){
  const s=spec(),list=target(),done=state.chosen.length===list.length, learn=state.mode==='Learn'
  const progress=learn?state.learn+1:state.chosen.length, section=modes.indexOf(state.mode)
- const completed=activityProgress(activeChapter,state.index,state.lang)
+ const completed=activityProgress(activeChapter,state.index,state.lang),completionStatus=practicalStatus(completed)
  let expected:string|undefined
  const sample=basic?experimentCatalog[state.index].inputs.join('\n'):(s as PpsSpec).sample||(s.input?'Vivek':'')
  try{expected=basic?experimentCatalog[state.index].expectedOutput:s.output(3,sample)}catch{}
  const location=courseLocation(activeChapter,state.index)
- return '<div class="oop-selects indexed-lesson-selects"><div class="lesson-picker-field"><span class="lesson-picker-label">Course / Topic / Practical</span><button type="button" class="lesson-picker-button" data-course-picker="'+esc(state.lang)+'" aria-haspopup="dialog" aria-controls="courseChooser"><span><small>'+esc(location?location.topicNumber+' · '+location.topic:'Choose course')+'</small><strong>'+esc(location?location.practicalNumber+' · '+location.title:s.title)+'</strong></span><span aria-hidden="true">⌄</span></button></div><label>Language<select id="oopLang">'+((kr?['C']:pps||basic||advanced?allLangs:langs).map(l=>option(l,l,l===state.lang)).join(''))+'</select></label></div><div class="oop-tabs'+(dsa?' dsa-tabs':'')+'">'+modes.map(m=>'<button class="'+(m===state.mode?'selected ':'')+(completed.includes(m as any)||(m==='Learn'&&['Line by Line','Notebook','Fill the Code'].every(x=>completed.includes(x as any)))?'activity-done':'')+'" data-oop-mode="'+m+'">'+m+'</button>').join('')+'</div><h2>'+esc(s.title)+'</h2>'+problemMarkup(s.title,s.concept+(pps&&state.lang!=='C'?ppsEquivalence(s.lab+'-'+s.id,state.lang):''),state.lang,sample,expected)+'<div class="lesson-completion" aria-label="Practical progress">'+completed.length+'/6 activities completed</div>'+
+ return '<div class="oop-selects indexed-lesson-selects"><div class="lesson-picker-field"><span class="lesson-picker-label">Course / Topic / Practical</span><button type="button" class="lesson-picker-button" data-course-picker="'+esc(state.lang)+'" aria-haspopup="dialog" aria-controls="courseChooser"><span><small>'+esc(location?location.topicNumber+' · '+location.topic:'Choose course')+'</small><strong>'+esc(location?location.practicalNumber+' · '+location.title:s.title)+'</strong></span><span aria-hidden="true">⌄</span></button></div><label>Language<select id="oopLang">'+((kr?['C']:pps||basic||advanced?allLangs:langs).map(l=>option(l,l,l===state.lang)).join(''))+'</select></label></div><div class="oop-tabs'+(dsa?' dsa-tabs':'')+'">'+modes.map(m=>'<button class="'+(m===state.mode?'selected ':'')+(completed.includes(m as any)?'activity-done activity-code-done':m==='Learn'&&['Line by Line','Notebook','Fill the Code'].every(x=>completed.includes(x as any))?'activity-done activity-learn-done':'')+'" data-oop-mode="'+m+'">'+m+'</button>').join('')+'</div><h2>'+esc(s.title)+'</h2>'+problemMarkup(s.title,s.concept+(pps&&state.lang!=='C'?ppsEquivalence(s.lab+'-'+s.id,state.lang):''),state.lang,sample,expected)+'<div class="lesson-completion '+statusClass(completionStatus)+'" aria-label="Practical progress">'+completed.length+'/6 · '+statusLabel(completionStatus)+'</div>'+
  (dsa?dsaComplexity(dsa,state.index):'')+(state.mode==='Simulation'?dsaSimulation(dsa,state.index,simulationPositions[simKey()]||0):learn?'<section class="learn-workspace" id="sharedLearn"></section>':
  '<section class="oop-workspace">'+
  '<div class="oop-actions"><span>'+progress+'/'+list.length+' Blocks</span><button data-oop-action="reset">↺ Restart</button><button data-oop-action="hint" '+(done?'disabled':'')+'>💡 Hint</button><button class="oop-primary" data-oop-action="toprun" '+(!done?'disabled':'')+'>▶ '+(state.mode==='Code'?'Run':'Check')+'</button></div><div class="oop-progress"><div style="width:'+100*progress/list.length+'%"></div></div>'+
@@ -349,8 +349,11 @@ function bindLearn(){
    if(activeChapter===chapter&&state.index===index&&state.lang===lang){
     const completed=activityProgress(chapter,index,lang)
     const label=document.querySelector('.lesson-completion')
-    if(label)label.textContent=completed.length+'/6 activities completed'
-    document.querySelector('[data-oop-mode="Learn"]')?.classList.toggle('activity-done',['Line by Line','Notebook','Fill the Code'].every(x=>completed.includes(x as any)))
+    if(label){const status=practicalStatus(completed);label.className='lesson-completion '+statusClass(status);label.textContent=completed.length+'/6 · '+statusLabel(status)}
+    const learnDone=['Line by Line','Notebook','Fill the Code'].every(x=>completed.includes(x as any))
+    const tab=document.querySelector('[data-oop-mode="Learn"]')
+    tab?.classList.toggle('activity-done',learnDone)
+    tab?.classList.toggle('activity-learn-done',learnDone)
    }
   }
  })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { courseIndex, activities, activityProgress, markActivity, problemMarkup, courseLocation, renderIndexTree } from '../src/course-index.ts'
+import { courseIndex, activities, activityProgress, markActivity, problemMarkup, courseLocation, renderIndexTree, practicalStatus, certificateProgress } from '../src/course-index.ts'
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
 test('six course groups include every existing practical with unique chapter/index routes',()=>{
@@ -46,4 +46,30 @@ test('workspace picker uses the same numbering as the home index',()=>{
  assert.match(html,/data-course-practical="1:0:C"/)
  assert.match(html,/data-course-practical="2:0:Java"/)
  assert.equal(courseLocation(99,0),null)
+})
+
+test('Code-complete is blue and requires all three core activities; learning completion is green',()=>{
+ storage.clear()
+ assert.equal(practicalStatus([]),'not-started')
+ for(const mode of ['Algorithm','Code','Notebook'])markActivity(1,0,'C',mode)
+ assert.equal(practicalStatus(activityProgress(1,0,'C')),'started')
+ markActivity(1,0,'C','Flowchart')
+ assert.equal(practicalStatus(activityProgress(1,0,'C')),'code')
+ assert.match(renderIndexTree('C'),/class="index-practical index-code-complete" data-course-practical="1:0:C"/)
+ for(const mode of ['Line by Line','Fill the Code'])markActivity(1,0,'C',mode)
+ assert.equal(practicalStatus(activityProgress(1,0,'C')),'learning')
+ assert.match(renderIndexTree('C'),/class="index-practical index-complete" data-course-practical="1:0:C"/)
+})
+test('Silver and Gold award milestones use unique practicals across courses and the selected language',()=>{
+ storage.clear()
+ const items=courseIndex().filter(c=>c.languages.includes('C')).flatMap(c=>c.topics.flatMap(t=>t.items))
+ for(const item of items.slice(0,50))for(const mode of activities.slice(0,3))markActivity(item.chapter,item.index,'C',mode)
+ assert.deepEqual(certificateProgress('C'),{code:50,learning:0,total:489,silver:1,gold:0})
+ for(const item of items.slice(0,50))for(const mode of activities.slice(3))markActivity(item.chapter,item.index,'C',mode)
+ assert.deepEqual(certificateProgress('C'),{code:50,learning:50,total:489,silver:1,gold:1})
+ assert.equal(certificateProgress('Java').code,0)
+ assert.equal(certificateProgress('Java').total,416)
+ for(const item of items.slice(50,100))for(const mode of activities.slice(0,3))markActivity(item.chapter,item.index,'C',mode)
+ assert.equal(certificateProgress('C').silver,2)
+ assert.equal(certificateProgress('C').gold,1)
 })

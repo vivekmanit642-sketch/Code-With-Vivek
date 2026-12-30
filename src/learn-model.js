@@ -57,3 +57,22 @@ export function acceptToken(tokens, puzzle, id, value) {
   if(puzzle.active===id)puzzle.active=nextPending(tokens,puzzle.values,id);
   return true;
 }
+
+// One card per hidden token, including duplicates. Shuffle only once per attempt.
+export function choiceBank(tokens,puzzle,random=Math.random) {
+  if(!puzzle.choiceOrder){
+    const order=tokens.map(t=>t.id)
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+    puzzle.choiceOrder=order
+  }
+  puzzle.usedChoices ||= {}
+  return puzzle.choiceOrder.filter(id=>!puzzle.usedChoices[id]).map(id=>tokens.find(t=>t.id===id)).filter(Boolean)
+}
+export function chooseAnswer(tokens,puzzle,choiceId) {
+  const card=choiceBank(tokens,puzzle).find(t=>t.id===choiceId)
+  const target=tokens.find(t=>t.id===puzzle.active&&!puzzle.solved[t.id])
+  if(!card||!target||card.text!==target.text)return null
+  puzzle.usedChoices[choiceId]=true
+  puzzle.values[target.id]=target.text
+  return target
+}

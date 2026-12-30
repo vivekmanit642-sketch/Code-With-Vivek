@@ -27,6 +27,27 @@ export function markActivity(chapter:number,index:number,lang:ProgramLanguage,mo
  records[id]={...records[id],[mode]:true}
  try{localStorage.setItem(storageKey,JSON.stringify(records))}catch{}
 }
+export type PracticalStatus='not-started'|'started'|'code'|'learning'
+export function practicalStatus(completed:readonly Activity[]):PracticalStatus{
+ if(activities.every(mode=>completed.includes(mode)))return 'learning'
+ if(activities.slice(0,3).every(mode=>completed.includes(mode)))return 'code'
+ return completed.length?'started':'not-started'
+}
+export const statusClass=(status:PracticalStatus)=>status==='learning'?'index-complete':status==='code'?'index-code-complete':status==='started'?'index-started':''
+export const statusLabel=(status:PracticalStatus)=>status==='learning'?'Learning completed':status==='code'?'Code completed':status==='started'?'In progress':'Not started'
+export const certificateMilestones=[50,100,150] as const
+export function certificateProgress(language:ProgramLanguage){
+ const stats={code:0,learning:0,total:0,silver:0,gold:0}
+ for(const course of courseIndex())if(course.languages.includes(language))for(const topic of course.topics)for(const item of topic.items){
+  stats.total++
+  const status=practicalStatus(activityProgress(item.chapter,item.index,language))
+  if(status==='learning'||status==='code')stats.code++
+  if(status==='learning')stats.learning++
+ }
+ stats.silver=certificateMilestones.filter(n=>stats.code>=n).length
+ stats.gold=certificateMilestones.filter(n=>stats.learning>=n).length
+ return stats
+}
 type Item={chapter:number;index:number;title:string}
 type Topic={title:string;items:Item[]}
 type Course={title:string;languages:ProgramLanguage[];topics:Topic[]}
@@ -69,15 +90,20 @@ export function courseLocation(chapter:number,index:number){
  return null
 }
 export function renderIndexTree(language:ProgramLanguage){
+ const aggregateClass=(code:number,learn:number,total:number)=>learn===total&&total>0?'index-complete':code===total&&total>0?'index-code-complete':''
+ const counts=(code:number,learn:number,total:number)=>'<small class="index-counts"><span class="index-count-code">Code '+code+'/'+total+'</span><span class="index-count-learn">Learn '+learn+'/'+total+'</span></small>'
  return courseIndex().map((course,c)=>{
   const lang=course.languages.includes(language)?language:course.languages[0]
   const topics=course.topics.map((topic,t)=>{
-   const statuses=topic.items.map(item=>activityProgress(item.chapter,item.index,lang).length)
-   const count=statuses.filter(n=>n===activities.length).length
-   const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+(statuses[i]===activities.length?'index-complete':statuses[i]?'index-started':'')+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+esc(item.title)+'</span><small aria-label="'+statuses[i]+' of '+activities.length+' activities complete">'+(statuses[i]===activities.length?'✓':statuses[i]+'/'+activities.length)+'</small></button>').join('')
-   return {count,total:topic.items.length,html:'<details class="index-topic '+(count===topic.items.length?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+esc(topic.title)+'</span><small>'+count+'/'+topic.items.length+'</small></summary><div class="index-practicals">'+rows+'</div></details>'}
+   const completions=topic.items.map(item=>activityProgress(item.chapter,item.index,lang))
+   const statuses=completions.map(practicalStatus)
+   const learn=statuses.filter(status=>status==='learning').length
+   const code=statuses.filter(status=>status==='learning'||status==='code').length
+   const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+statusClass(statuses[i])+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+esc(item.title)+'</span><small aria-label="'+statusLabel(statuses[i])+': '+completions[i].length+' of '+activities.length+' activities complete">'+(statuses[i]==='learning'?'✓ 6/6':statuses[i]==='code'?'✓ '+completions[i].length+'/6':completions[i].length+'/6')+'</small></button>').join('')
+   const total=topic.items.length
+   return {code,learn,total,html:'<details class="index-topic '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+esc(topic.title)+'</span>'+counts(code,learn,total)+'</summary><div class="index-practicals">'+rows+'</div></details>'}
   })
-  const count=topics.reduce((sum,t)=>sum+t.count,0),total=topics.reduce((sum,t)=>sum+t.total,0)
-  return '<details class="index-course '+(count===total?'index-complete':'')+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+esc(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span><small>'+count+'/'+total+'</small></summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
+  const code=topics.reduce((sum,t)=>sum+t.code,0),learn=topics.reduce((sum,t)=>sum+t.learn,0),total=topics.reduce((sum,t)=>sum+t.total,0)
+  return '<details class="index-course '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+esc(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span>'+counts(code,learn,total)+'</summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
  }).join('')
 }
