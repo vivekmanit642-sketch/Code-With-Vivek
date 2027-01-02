@@ -113,7 +113,9 @@ export function courseLocation(chapter:number,index:number){
  }
  return null
 }
+let indexTreeSequence=0
 export function renderIndexTree(language:ProgramLanguage){
+ const group=++indexTreeSequence
  const records=read(),legacy=legacyProgress(getProgressItem)
  const aggregateClass=(code:number,learn:number,total:number)=>learn===total&&total>0?'index-complete':code===total&&total>0?'index-code-complete':''
  const counts=(code:number,learn:number,total:number)=>'<small class="index-counts"><span class="index-count-code">Code '+code+'/'+total+'</span><span class="index-count-learn">Learn '+learn+'/'+total+'</span></small>'
@@ -126,9 +128,9 @@ export function renderIndexTree(language:ProgramLanguage){
    const code=statuses.filter(status=>status==='learning'||status==='code').length
    const rows=topic.items.map((item,i)=>'<button type="button" class="index-practical '+statusClass(statuses[i])+'" data-course-practical="'+item.chapter+':'+item.index+':'+lang+'"><span class="index-number">'+(c+1)+'.'+(t+1)+'.'+(i+1)+'</span><span>'+esc(item.title)+'</span><small aria-label="'+statusLabel(statuses[i])+': '+completions[i].length+' of '+activities.length+' activities complete">'+(statuses[i]==='learning'?'✓ 6/6':statuses[i]==='code'?'✓ '+completions[i].length+'/6':completions[i].length+'/6')+'</small></button>').join('')
    const total=topic.items.length
-   return {code,learn,total,html:'<details class="index-topic '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+esc(topic.title)+'</span>'+counts(code,learn,total)+'</summary><div class="index-practicals">'+rows+'</div></details>'}
+   return {code,learn,total,html:'<details name="cw-topic-'+group+'" class="index-topic '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'.'+(t+1)+'</span><span>'+esc(topic.title)+'</span>'+counts(code,learn,total)+'</summary><div class="index-practicals">'+rows+'</div></details>'}
   })
   const code=topics.reduce((sum,t)=>sum+t.code,0),learn=topics.reduce((sum,t)=>sum+t.learn,0),total=topics.reduce((sum,t)=>sum+t.total,0)
-  return '<details class="index-course '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+esc(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span>'+counts(code,learn,total)+'</summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
+  return '<details name="cw-course-'+group+'" class="index-course '+aggregateClass(code,learn,total)+'"><summary><span class="index-number">'+(c+1)+'</span><span>'+esc(course.title)+'<small class="index-course-language">'+lang+' · '+topics.length+' topics</small></span>'+counts(code,learn,total)+'</summary><div class="index-topics">'+topics.map(t=>t.html).join('')+'</div></details>'
  }).join('')
 }
