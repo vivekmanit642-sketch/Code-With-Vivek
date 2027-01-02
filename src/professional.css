@@ -82,12 +82,12 @@
   .professional-shell .professional-topbar .theme-control{width:76px!important}
   .professional-shell .chrome-button{min-width:36px;width:36px;height:40px;padding:0}
   .professional-shell .focus-label{display:none}
-  .professional-shell>.professional-nav{position:fixed!important;top:auto;bottom:0;left:0;right:0;height:auto;z-index:110;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:3px!important;padding:4px 5px calc(4px + env(safe-area-inset-bottom,0px))!important;border:1px solid var(--border);border-inline:0;overflow:visible}
+  .professional-shell>.professional-nav{position:fixed!important;top:auto;bottom:0;left:0;right:0;height:auto;z-index:110;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important;padding:4px 5px calc(4px + env(safe-area-inset-bottom,0px))!important;border:1px solid var(--border);border-inline:0;overflow:visible}
   .professional-shell>.professional-nav button{display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:4px 2px!important;font-size:10px!important;min-height:48px!important;white-space:nowrap}
   .professional-shell>.professional-nav .nav-label{display:none}
   .professional-shell>.professional-nav .nav-short{display:block}
   .professional-shell>.professional-nav [data-nav="profile"],.professional-shell>.professional-nav [data-nav="awards"]{display:none!important}
-  .professional-shell>.professional-nav .nav-more{display:flex!important;grid-column:5;grid-row:1}
+  .professional-shell>.professional-nav .nav-more{display:flex!important;grid-column:4;grid-row:1}
   .professional-shell .nav-more-icon{font-size:22px;line-height:20px}
   .professional-shell.mobile-nav-open>.professional-nav [data-nav="awards"],.professional-shell.mobile-nav-open>.professional-nav [data-nav="profile"]{display:flex!important;position:absolute;right:4px;bottom:calc(100% + 6px);min-width:120px;min-height:46px!important;background:var(--panel);border:1px solid var(--border);box-shadow:0 4px 18px #0002;flex-direction:row;gap:8px;padding:9px!important}
   .professional-shell.mobile-nav-open>.professional-nav [data-nav="awards"]{bottom:calc(100% + 56px)}
