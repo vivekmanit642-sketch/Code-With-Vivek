@@ -330,3 +330,9 @@
 .professional-shell>.professional-nav>.nav-more{grid-column:auto!important;grid-row:auto!important}
 .professional-shell.mobile-nav-open>.professional-nav>[data-nav="awards"],.professional-shell.mobile-nav-open>.professional-nav>[data-nav="profile"]{width:120px!important}
 }
+
+/* Color-coded course and topic accordion; practical completion colors unchanged. */
+.course-index .index-course{--chapter-hue:215}.course-index .index-course:nth-child(6n+2){--chapter-hue:265}.course-index .index-course:nth-child(6n+3){--chapter-hue:170}.course-index .index-course:nth-child(6n+4){--chapter-hue:32}.course-index .index-course:nth-child(6n+5){--chapter-hue:325}.course-index .index-course:nth-child(6n+6){--chapter-hue:195}
+.course-index .index-course>summary{background:hsl(var(--chapter-hue) 65% 35%)!important;color:white!important;border-radius:10px;padding:12px!important;gap:8px}.course-index .index-course>summary small{color:#fff!important}.course-index .index-course>summary .index-number{color:inherit}
+.course-index .index-topic{--topic-hue:215}.course-index .index-topic:nth-child(5n+2){--topic-hue:265}.course-index .index-topic:nth-child(5n+3){--topic-hue:165}.course-index .index-topic:nth-child(5n+4){--topic-hue:38}.course-index .index-topic:nth-child(5n+5){--topic-hue:325}
+.course-index .index-topic>summary{background:hsl(var(--topic-hue) 75% 92%)!important;color:hsl(var(--topic-hue) 65% 24%)!important;border-radius:8px;padding:10px!important;gap:7px}.course-index .index-topic>summary .index-number{color:inherit}.course-index .index-course,.course-index .index-topic{margin-bottom:6px}
