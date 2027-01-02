@@ -522,7 +522,7 @@ const flowchartData: FlowchartDefinition[] = [
     return '<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[id]+'</svg>'
   }
   function renderNav() {
-    const items = [['home','Home','Home'],['games','Programming','Code'],['dsa','DSA','DSA'],['battle','Battle','Battle'],['awards','Awards','Awards'],['profile','Profile','Profile']]
+    const items = [['home','Home','Home'],['games','Programming','Code'],['battle','Battle','Battle'],['awards','Awards','Awards'],['profile','Profile','Profile']]
     return `<nav id="mainNav" class="nav professional-nav" aria-label="Main navigation">${items.map(([id,label,short]) => `<button type="button" class="${state.nav === id ? 'active' : ''}" data-nav="${id}" aria-label="${label}" title="${label}" ${state.nav===id?'aria-current="page"':''}>${navIcon(id)}<span class="nav-label">${label}</span><span class="nav-short">${short}</span></button>`).join('')}<button type="button" class="nav-more ${['awards','profile'].includes(state.nav)?'active':''}" id="navMore" aria-label="More navigation" aria-expanded="${state.mobileNavOpen}"><span class="nav-more-icon" aria-hidden="true">⋯</span><span>More</span></button></nav>`
   }
 
@@ -1252,14 +1252,14 @@ const flowchartData: FlowchartDefinition[] = [
       <div class="game-stats compact-game-stats"><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
       <div class="game-body-heading"><div><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? `<div class="progress-track"><span style="width:${progressPercent}%"></span></div>${renderQuiz(attempt)}<div class="game-controls"><button class="secondary" id="restartActivityBtn">Restart</button></div>` : `
-        <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
-          <button type="button" class="secondary" id="restartActivityBtn">↻ Reset</button>
-          <button type="button" class="secondary hint-action" id="hintBtn" aria-label="Show next hint level" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>💡 Hint ${attempt.hintLevel || 1}/3</button>
-          <button type="button" class="primary arrangement-run" id="runArrangementBtn" ${attempt.complete ? '' : 'disabled'}>▶ Run</button></div></div>
         <div class="progress-track arrangement-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${attempt.answer.length}" aria-valuemax="${base.length}"><span style="width:${progressPercent}%"></span></div>
         ${renderHintPanel(attempt, exp)}
         <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || attempt.lastIncorrectId || attempt.error ? 'error' : ''}" role="status">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Reset this attempt to try again.' : attempt.lastIncorrectId ? 'Incorrect block. Try the next step or use Hint.' : '')}</div>
         ${renderArrange(attempt, exp)}
+        <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
+          <button type="button" class="secondary" id="restartActivityBtn">↻ Reset</button>
+          <button type="button" class="secondary hint-action" id="hintBtn" aria-label="Show next hint level" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>💡 Hint ${attempt.hintLevel || 1}/3</button>
+          <button type="button" class="primary arrangement-run" id="runArrangementBtn" ${attempt.complete ? '' : 'disabled'}>▶ Run</button></div></div>
         ${attempt.runPreview && state.game !== 'code' ? renderSampleWalkthrough(exp, base) : ''}
       `}
     </section>`
