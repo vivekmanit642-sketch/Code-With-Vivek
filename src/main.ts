@@ -1119,7 +1119,7 @@ const flowchartData: FlowchartDefinition[] = [
   }
 
   function renderArrange(attempt: any, exp: Experiment) {
-    const limit = progress.mistakes[state.language][state.game] || 5
+    const limit = 5
     if (state.game === 'flowchart') return renderFlowchartWorkspace(attempt, exp, limit)
     if (state.game === 'code') return renderCodeWorkspace(attempt, exp, limit)
     const base = exp.algorithm.filter(isPlayableText)
@@ -1209,6 +1209,7 @@ const flowchartData: FlowchartDefinition[] = [
       </div>
       <div class="editor-output"><h4>Output</h4><div class="code-run-status" id="codeRunStatus" data-state="${attempt.outputState || 'idle'}" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(attempt.outputText || 'Select Run Edited Code to see the output.')}</div></div>
       <div class="code-playground-actions"><button type="button" class="primary arrangement-run" id="runCodeBtn">▶ Run Edited Code</button><button type="button" class="secondary" id="resetCodeBtn">↻ Restore Code</button></div>
+      ${state.language === 'C' && /^hello world$/i.test(exp.title.trim()) && /^#include\s*<stdio\.h>\s*int\s+main\s*\(\s*(?:void)?\s*\)\s*\{\s*printf\s*\(\s*"Hello World"\s*\)\s*;\s*return\s+0\s*;\s*\}\s*$/.test(exp.programs.C.trim()) ? '<p><a class="secondary" href="https://pz.run/2vpP9SpbMaDXz?visualize=true" target="_blank" rel="noopener noreferrer">Run original code in Programiz ↗</a></p>' : ''}
       ${renderModifications(exp)}
       <p class="code-playground-note">Basic programs execute locally in your browser. Advanced code requires the online compiler (Judge0); do not enter private information.</p>
     </section>`
@@ -1243,11 +1244,11 @@ const flowchartData: FlowchartDefinition[] = [
       ? attempt.complete ? 100 : Math.round(attempt.quizIndex / makeQuiz(exp.no - 1, state.language).length * 100)
       : attempt.complete ? 100 : base.length ? Math.round(attempt.answer.length / base.length * 100) : 0
     const diff = progress.difficulty[state.language][state.game]
-    const limit = progress.mistakes[state.language][state.game]
+    const limit = 5
     return `<section class="dashboard-card slide-game-card ${state.game === 'quiz' ? '' : 'html-learning-card'}">
       <div class="experiment-meta"><span>${String(exp.no).padStart(3,'0')}</span><div><span class="eyebrow">${state.language} · Chapter 01</span><h1>${exp.title}</h1></div></div>
       <div class="game-settings"><label>Difficulty<select id="difficultySelect">${['Easy','Medium','Hard'].map(v => `<option ${v === diff ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Max mistakes<select id="mistakeSelect">${Array.from({length:10},(_,i)=>i+1).map(v => `<option ${v === limit ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+        ${state.game !== 'quiz' ? '<label>Max mistakes <strong>5</strong></label>' : ''}</div>
       <div class="game-stats compact-game-stats"><div><span>Mistakes</span><strong>${attempt.mistakes} / ${limit}</strong></div><div><span>Progress</span><strong>${progressPercent}%</strong></div></div>
       <div class="game-body-heading"><div><h2>${tabs.find(t => t.id === state.game)?.label}</h2></div><p>${state.game === 'quiz' ? 'Answer each question to complete this program quiz.' : 'Place every block in the correct order.'}</p></div>
       ${state.game === 'quiz' ? `<div class="progress-track"><span style="width:${progressPercent}%"></span></div>${renderQuiz(attempt)}<div class="game-controls"><button class="secondary" id="restartActivityBtn">Restart</button></div>` : `
@@ -2051,7 +2052,7 @@ const flowchartData: FlowchartDefinition[] = [
     }
     const attempt = ensureAttempt()
     const exp = currentExperiment()
-    const limit = progress.mistakes[state.language][state.game]
+    const limit = 5
     if (state.nav === 'battle' ? (!state.battle.active || state.battle.stepComplete) : (attempt.complete || attempt.mistakes >= limit)) return
     let item = attempt.available.find((x: any) => x.id === id)
     if (!item) return
