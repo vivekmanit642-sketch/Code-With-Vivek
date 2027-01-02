@@ -1255,11 +1255,11 @@ const flowchartData: FlowchartDefinition[] = [
         <div class="progress-track arrangement-progress" role="progressbar" aria-label="Blocks completed" aria-valuenow="${attempt.answer.length}" aria-valuemax="${base.length}"><span style="width:${progressPercent}%"></span></div>
         ${renderHintPanel(attempt, exp)}
         <div id="gameFeedback" class="feedback ${attempt.mistakes >= limit || attempt.lastIncorrectId || attempt.error ? 'error' : ''}" role="status">${attempt.error || (attempt.mistakes >= limit ? 'Mistake limit reached. Reset this attempt to try again.' : attempt.lastIncorrectId ? 'Incorrect block. Try the next step or use Hint.' : '')}</div>
-        ${renderArrange(attempt, exp)}
         <div class="arrangement-toolbar"><span class="block-count">${attempt.answer.length}/${base.length} Blocks</span><div class="arrangement-actions">
           <button type="button" class="secondary" id="restartActivityBtn">↻ Reset</button>
           <button type="button" class="secondary hint-action" id="hintBtn" aria-label="Show next hint level" ${attempt.complete || attempt.mistakes >= limit ? 'disabled' : ''}>💡 Hint ${attempt.hintLevel || 1}/3</button>
           <button type="button" class="primary arrangement-run" id="runArrangementBtn" ${attempt.complete ? '' : 'disabled'}>▶ Run</button></div></div>
+        ${renderArrange(attempt, exp)}
         ${attempt.runPreview && state.game !== 'code' ? renderSampleWalkthrough(exp, base) : ''}
       `}
     </section>`
