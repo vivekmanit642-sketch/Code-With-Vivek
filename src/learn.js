@@ -6,7 +6,7 @@ import { executeArrangedBattleCode } from './battle-runner'
 const sessions = new Map()
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const button = (action,label,disabled=false,primary=false) => '<button type="button" data-learn-action="'+action+'" class="'+(primary?'learn-primary':'')+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
-const freshPuzzle = () => ({values:{}, solved:{}, hints:{}, active:'', result:null, running:false, generation:0})
+const freshPuzzle = () => ({values:{}, solved:{}, hints:{}, active:'', result:null, running:false, generation:0,mistakes:0})
 const progress = (n,total) => '<div class="learn-progress" role="progressbar" aria-valuenow="'+n+'" aria-valuemax="'+total+'" aria-valuemin="0"><span style="width:'+(total?100*n/total:100)+'%"></span></div>'
 const terminal = result => result ? '<section class="learn-terminal" role="status"><strong>'+esc(result.label)+'</strong><pre>'+esc(result.output || '(No output)')+'</pre>'+(result.detail?'<p class="learn-execution-detail">'+esc(result.detail)+'</p>':'')+'</section>' : ''
 const codeLine = (line,index,selected,clickable) => {
@@ -80,7 +80,7 @@ export function mountLearn(root,config) {
   const remaining=()=>targets().filter(t=>!current().solved[t.id])
   function select(id,focus=false) {
     const p=current()
-    if(!targets().some(t=>t.id===id&&!p.solved[id])) return
+    if((session.level===1&&p.mistakes>=5)||!targets().some(t=>t.id===id&&!p.solved[id])) return
     p.active=id
     root.querySelectorAll('[data-learn-token]').forEach(el=>{
       const selected=el.dataset.learnToken===id
@@ -124,7 +124,7 @@ export function mountLearn(root,config) {
     const p=current(),cards=choiceBank(targets(),p)
     if(!cards.length)return ''
     const active=targets().find(t=>t.id===p.active)
-    return '<section class="learn-choices" aria-label="Available Answers"><div class="learn-choice-head"><strong>Available Answers</strong><span>'+cards.length+' remaining</span></div><p class="learn-choice-status" role="status">'+(active?'Select the answer for line '+(Number(active.id.split(':')[0])+1):'Select a blank')+'</p><div class="learn-choice-list">'+cards.map(t=>'<button type="button" data-learn-choice="'+t.id+'"><code>'+esc(t.text)+'</code></button>').join('')+'</div></section>'
+    return '<section class="learn-choices" aria-label="Available Answers"><div class="learn-choice-head"><strong>Available Answers</strong><span>'+cards.length+' remaining</span></div><p class="learn-choice-status" role="status">'+(active?'Select the answer for line '+(Number(active.id.split(':')[0])+1):'Select a blank')+'</p><div class="learn-choice-list">'+cards.map(t=>'<button type="button" data-learn-choice="'+t.id+'" '+(p.mistakes>=5?'disabled':'')+'><code>'+esc(t.text)+'</code></button>').join('')+'</div></section>'
   }
   function syncBank(){
     if(session.level!==1)return
@@ -159,12 +159,12 @@ export function mountLearn(root,config) {
     }else {
       const p=current(),all=targets(),count=all.filter(t=>p.solved[t.id]).length
       paper=puzzleHtml()+bankHtml()+(config.expected!==undefined?'<div class="learn-expected"><strong>Expected Output</strong><pre>'+esc(config.expected)+'</pre></div>':'')
-      toolbar='<section class="learn-fill-toolbar" aria-label="Fill the Code controls"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+'<div class="learn-controls">'+button('fill-reset','↺ Restart',p.running)+button('hint','Hint',!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('fill-run',p.running?'Running…':'▶ Run',count!==all.length||p.running,true)+'</div></section>'
+      toolbar='<section class="learn-fill-toolbar" aria-label="Fill the Code controls"><div class="learn-panel-head"><strong>Practice Progress</strong><span>'+count+' / '+all.length+'</span></div>'+progress(count,all.length)+(session.level===1?'<p role="status">Mistakes: '+p.mistakes+' / 5'+(p.mistakes>=5?' · Restart to try again.':'')+'</p>':'')+'<div class="learn-controls">'+button('fill-reset','↺ Restart',p.running)+button('hint','Hint',(session.level===1&&p.mistakes>=5)||!p.active||!!p.hints[p.active]||p.values[p.active]===all.find(t=>t.id===p.active)?.text)+button('fill-run',p.running?'Running…':'▶ Run',count!==all.length||p.running,true)+'</div></section>'
       panel=p.result?'<section class="learn-panel">'+terminal(p.result)+(p.result.success?'<div class="learn-finished">✓ Level '+session.level+' completed!'+(session.level<3?button('next-level','Next Level →'): '')+'</div>':'')+'</section>':''
     }
     root.innerHTML='<nav class="learn-tabs" aria-label="Learn modes">'+[['line','Line by Line'],['note','Notebook'],['fill','Fill the Code']].map(([id,label])=>'<button type="button" data-learn-mode="'+id+'" aria-pressed="'+(session.mode===id)+'" class="'+(session.mode===id?'selected':'')+'">'+label+'</button>').join('')+'</nav>'+
     (session.mode==='fill'?'<nav class="learn-levels" aria-label="Difficulty">'+[1,2,3].map(i=>'<button type="button" data-learn-level="'+i+'" aria-pressed="'+(session.level===i)+'" class="'+(session.level===i?'selected':'')+'">Level '+i+'</button>').join('')+'</nav>':'')+
-    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+'<h3>Solution</h3>'+toolbar+paper+'</article>'+panel
+    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+'<h3>Solution</h3>'+paper+toolbar+'</article>'+panel
   }
   function syncCompletedLines(p,level) {
     const complete=completedRows(lines,masks[level],p.solved)
@@ -235,6 +235,7 @@ export function mountLearn(root,config) {
     if(b.dataset.learnLine!==undefined){session.line=Math.max(0,steps.findIndex(x=>x.index===Number(b.dataset.learnLine)));render();return}
     const p=current()
     if(b.dataset.learnChoice!==undefined&&session.mode==='fill'&&session.level===1){
+      if(p.mistakes>=5)return
       const target=chooseAnswer(targets(),p,b.dataset.learnChoice)
       if(target){
         p.result=null
@@ -243,8 +244,9 @@ export function mountLearn(root,config) {
         root.querySelector('.learn-choices [data-learn-choice]')?.focus({preventScroll:true})
         if(!remaining().length)root.querySelector('[data-learn-action="fill-run"]')?.focus({preventScroll:true})
       }else{
+        p.mistakes++;render();if(p.mistakes>=5)return
         root.querySelectorAll('.wrong-choice').forEach(el=>el.classList.remove('wrong-choice'))
-        b.classList.add('wrong-choice')
+        root.querySelectorAll('[data-learn-choice]').forEach(el=>{if(el.dataset.learnChoice===b.dataset.learnChoice)el.classList.add('wrong-choice')})
         const message=root.querySelector('.learn-choice-status')
         if(message)message.textContent='Not the selected blank. Try again.'
       }
