@@ -164,7 +164,7 @@ export function mountLearn(root,config) {
     }
     root.innerHTML='<nav class="learn-tabs" aria-label="Learn modes">'+[['line','Line by Line'],['note','Notebook'],['fill','Fill the Code']].map(([id,label])=>'<button type="button" data-learn-mode="'+id+'" aria-pressed="'+(session.mode===id)+'" class="'+(session.mode===id?'selected':'')+'">'+label+'</button>').join('')+'</nav>'+
     (session.mode==='fill'?'<nav class="learn-levels" aria-label="Difficulty">'+[1,2,3].map(i=>'<button type="button" data-learn-level="'+i+'" aria-pressed="'+(session.level===i)+'" class="'+(session.level===i?'selected':'')+'">Level '+i+'</button>').join('')+'</nav>':'')+
-    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+'<h3>Solution</h3>'+paper+toolbar+'</article>'+panel
+    '<article class="learn-paper"><div class="learn-binding" aria-hidden="true">'+ '<i></i>'.repeat(9)+'</div><h3>'+esc(config.language)+' Programming</h3><div class="learn-question"><strong>Question</strong><p>'+esc(config.question)+'</p></div>'+(config.input?'<details class="learn-input"><summary>Sample Input</summary><pre>'+esc(config.input)+'</pre></details>':'')+'<h3>Solution</h3>'+toolbar+(session.mode==='fill'?panel:'')+paper+'</article>'+(session.mode==='fill'?'':panel)
   }
   function syncCompletedLines(p,level) {
     const complete=completedRows(lines,masks[level],p.solved)
